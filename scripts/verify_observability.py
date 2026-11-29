@@ -119,7 +119,13 @@ def replica_alert():
     def notifications():
         return json.loads(dc('exec','-T','alert-webhook-sink','python','-c',
             'import urllib.request; print(urllib.request.urlopen("http://localhost:8080/notifications").read().decode())'))
-    wait(lambda: not query('ALERTS{alertname="ReplicasPaymentInsuficientes",alertstate="firing"}'))
+    def previous_cycle_finished():
+        if query('ALERTS{alertname="ReplicasPaymentInsuficientes",alertstate="firing"}'):
+            return False
+        previous=[n for n in notifications() if any(a.get('labels',{}).get('alertname')=='ReplicasPaymentInsuficientes' for a in n.get('alerts',[]))]
+        return not previous or previous[-1].get('status')=='resolved'
+    # Prometheus pode já ter resolvido enquanto o Alertmanager ainda agrupa o envio.
+    wait(previous_cycle_finished,150)
     baseline=len(notifications())
     def received(status):
         # Só notificações desta experiência: cenários anteriores também param APIs.
@@ -152,8 +158,15 @@ def notification_grouping():
         get('ALERTMANAGER_PORT','/api/v2/alerts',payload(now+dt.timedelta(minutes=5)))
         wait(lambda:notifications('firing'))
     finally:
-        get('ALERTMANAGER_PORT','/api/v2/alerts',payload(dt.datetime.now(dt.timezone.utc)))
-    resolved=wait(lambda:notifications('resolved'))
+        resolved_at=dt.datetime.now(dt.timezone.utc)
+        get('ALERTMANAGER_PORT','/api/v2/alerts',payload(resolved_at))
+    def resolved_notification():
+        # Clientes da API devem reenviar a resolução, como faz o Prometheus,
+        # até a entrega. Um POST isolado não garante a notificação de recuperação.
+        # https://prometheus.io/docs/alerting/latest/alerts_api/
+        get('ALERTMANAGER_PORT','/api/v2/alerts',payload(resolved_at))
+        return notifications('resolved')
+    resolved=wait(resolved_notification,150)
     (args.evidence_dir/'grouped-notifications.json').write_text(json.dumps(resolved,indent=2),encoding='utf8')
 
 try:
