@@ -21,6 +21,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: laboratorio-evidencias
+          # .validation é oculta; os padrões abaixo não incluem test.env.
+          include-hidden-files: true
           path: |
             .validation/aula-verify-*/*.json
             .validation/aula-verify-*/*.log
