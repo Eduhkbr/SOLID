@@ -17,6 +17,25 @@ public class ProcessedEventRepositoryAdapter implements ProcessedEventRepository
     }
 
     @Override
+    public void lockPayment(UUID paymentId) {
+        // Lock transacional no PostgreSQL também coordena consumidores em outras JVMs.
+        // Colisões do hash só serializam pagamentos adicionais; não violam consistência.
+        jdbcTemplate.execute((org.springframework.jdbc.core.ConnectionCallback<Void>) connection -> {
+            try (var statement = connection.prepareStatement("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))")) {
+                statement.setString(1, paymentId.toString());
+                statement.execute();
+            }
+            return null;
+        });
+    }
+
+    @Override
+    public long latestVersion(UUID paymentId) {
+        Long value = jdbcTemplate.queryForObject("SELECT COALESCE(MAX(AGGREGATE_VERSION), 0) FROM PROCESSED_EVENTS WHERE PAYMENT_ID = ?", Long.class, paymentId);
+        return value == null ? 0 : value;
+    }
+
+    @Override
     public boolean registerIfAbsent(UUID eventId, UUID paymentId, long aggregateVersion) {
         int inserted = jdbcTemplate.update("""
                 INSERT INTO PROCESSED_EVENTS (EVENT_ID, PAYMENT_ID, AGGREGATE_VERSION)

@@ -5,7 +5,8 @@ global:
   # Intervalo padrão para extração (scrape) de métricas. Ajuste para reduzir
   # latência (valor menor) ou reduzir uso de rede/CPU (valor maior).
   # Ex.: 15s (coleta a cada 15 segundos)
-  scrape_interval: 15s
+  scrape_interval: 10s
+  evaluation_interval: 10s
 
 # Configuração de envio de alertas para o Alertmanager
 alerting:
@@ -27,6 +28,7 @@ scrape_configs:
       - names: ['payment-api']
         type: A
         port: 8082
+        refresh_interval: 5s
     relabel_configs:
       - source_labels: [__address__]
         target_label: instance
@@ -40,6 +42,7 @@ scrape_configs:
       - names: ['receipt-api']
         type: A
         port: 8083
+        refresh_interval: 5s
     relabel_configs:
       - source_labels: [__address__]
         target_label: instance

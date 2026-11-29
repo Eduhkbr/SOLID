@@ -26,11 +26,8 @@ datasources:
       maxLines: 1000
       derivedFields:
         - datasourceUid: tempo
-          matcherRegex: '"trace_id"\s*:\s*"([0-9a-fA-F]+)"'
-          name: TraceID
-          url: "$${__value.raw}"
-        - datasourceUid: tempo
-          matcherRegex: 'trace_id=([0-9a-fA-F]+)'
+          matcherType: label
+          matcherRegex: trace_id
           name: TraceID
           url: "$${__value.raw}"
 
@@ -47,7 +44,7 @@ datasources:
         spanEndTimeShift: "2s"
         filterBySpanID: false
         customQuery: true
-        query: '{service="$${__span.tags.service.name}"} | json | trace_id="$${__trace.traceId}"'
+        query: '{service_name="$${__span.tags.service.name}"} | trace_id="$${__trace.traceId}"'
       tracesToMetrics:
         datasourceUid: prometheus
         spanStartTimeShift: "-1h"

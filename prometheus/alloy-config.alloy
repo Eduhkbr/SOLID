@@ -1,56 +1,39 @@
-discovery.docker "containers" {
-  host             = "unix:///var/run/docker.sock"
-  refresh_interval = "5s"
-}
-
-discovery.relabel "logs" {
-  targets = []
-
-  rule {
-    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
-    target_label  = "service"
-  }
-
-  rule {
-    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
-    regex         = "^(?:" + sys.env("COMPOSE_PROJECT_NAME") + ")$"
-    action        = "keep"
+// As aplicações enviam logs e traces por OTLP, sem acesso ao host Docker.
+otelcol.receiver.otlp "applications" {
+  http { endpoint = "0.0.0.0:4318" }
+  output {
+    logs   = [otelcol.processor.memory_limiter.telemetry.input]
+    traces = [otelcol.processor.memory_limiter.telemetry.input]
   }
 }
-
-loki.source.docker "containers" {
-  host          = "unix:///var/run/docker.sock"
-  targets       = discovery.docker.containers.targets
-  relabel_rules = discovery.relabel.logs.rules
-  forward_to    = [loki.process.application.receiver]
+// Limites e filas finitas: falha da telemetria não pode consumir memória sem limite.
+otelcol.processor.memory_limiter "telemetry" {
+  check_interval = "1s"
+  limit = "256MiB"
+  spike_limit = "64MiB"
+  output {
+    logs   = [otelcol.processor.batch.telemetry.input]
+    traces = [otelcol.processor.batch.telemetry.input]
+  }
 }
-
-loki.process "application" {
-  stage.docker {}
-
-  stage.regex {
-    expression = ".* (?P<level>TRACE|DEBUG|INFO|WARN|ERROR) (?P<logger>[^ ]+) trace_id=(?P<trace_id>[0-9a-fA-F]+) span_id=(?P<span_id>[0-9a-fA-F]+) - (?P<message>.*)"
+otelcol.processor.batch "telemetry" {
+  timeout = "1s"
+  send_batch_size = 256
+  send_batch_max_size = 512
+  output {
+    logs   = [otelcol.exporter.otlphttp.loki.input]
+    traces = [otelcol.exporter.otlp.tempo.input]
   }
-
-  stage.labels {
-    values = {
-      level  = "level",
-      logger = "logger",
-    }
-  }
-
-  stage.structured_metadata {
-    values = {
-      trace_id = "trace_id",
-      span_id  = "span_id",
-    }
-  }
-
-  forward_to = [loki.write.local.receiver]
 }
-
-loki.write "local" {
-  endpoint {
-    url = "http://loki:3100/loki/api/v1/push"
+// Loki recebe OTLP nativo: service_name é label; trace_id é metadata estruturada.
+otelcol.exporter.otlphttp "loki" {
+  client { endpoint = "http://loki:3100/otlp" }
+  sending_queue { queue_size = 256 }
+}
+otelcol.exporter.otlp "tempo" {
+  client {
+    endpoint = "tempo:4317"
+    tls { insecure = true }
   }
+  sending_queue { queue_size = 256 }
 }

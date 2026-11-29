@@ -1,94 +1,820 @@
-rule_files:
-  - /etc/prometheus/alert.rules.yml
-
-evaluation_interval: 1m
-
-tests:
-  - name: alerta-de-cpu-dispara-e-recupera-para-as-duas-replicas
-    interval: 1m
-    input_series:
-      - series: 'process_cpu_usage{job="payment-api",instance="payment-1"}'
-        values: '0.9+0x5 0'
-      - series: 'process_cpu_usage{job="payment-api",instance="payment-2"}'
-        values: '0.9+0x5 0'
-    alert_rule_test:
-      - eval_time: 5m
-        alertname: UsoCpuElevado
-        exp_alerts:
-          - exp_labels:
-              instance: payment-1
-              job: payment-api
-              severity: warning
-            exp_annotations:
-              summary: "Uso de CPU elevado (payment-api)"
-              description: "O uso de CPU esta acima de 80% por mais de 5 minutos."
-          - exp_labels:
-              instance: payment-2
-              job: payment-api
-              severity: warning
-            exp_annotations:
-              summary: "Uso de CPU elevado (payment-api)"
-              description: "O uso de CPU esta acima de 80% por mais de 5 minutos."
-      - eval_time: 7m
-        alertname: UsoCpuElevado
-        exp_alerts: []
-
-  - name: alerta-de-outbox-atrasado-dispara-e-recupera
-    interval: 1m
-    input_series:
-      - series: 'payment_outbox_oldest_pending_seconds{job="payment-api",instance="payment-1"}'
-        values: '0 30 65 70 0'
-    alert_rule_test:
-      - eval_time: 3m
-        alertname: OutboxPaymentAtrasado
-        exp_alerts:
-          - exp_labels:
-              instance: payment-1
-              job: payment-api
-              severity: critical
-            exp_annotations:
-              summary: "Evento de pagamento aguardando há mais de 1 minuto"
-              description: "O relay não publicou eventos pendentes; verifique broker, conectividade e tentativas."
-      - eval_time: 4m
-        alertname: OutboxPaymentAtrasado
-        exp_alerts: []
-
-  - name: alerta-da-dlq-dispara-e-recupera
-    interval: 1m
-    input_series:
-      - series: 'rabbitmq_detailed_queue_messages{queue="payment.receipt.dlq"}'
-        values: '0 1 1 0'
-    alert_rule_test:
-      - eval_time: 2m
-        alertname: ReciboNaDlq
-        exp_alerts:
-          - exp_labels:
-              queue: payment.receipt.dlq
-              severity: warning
-            exp_annotations:
-              summary: "Há mensagens na DLQ de comprovantes"
-              description: "A fila payment.receipt.dlq contém mensagens que precisam de análise e redrive controlado."
-      - eval_time: 3m
-        alertname: ReciboNaDlq
-        exp_alerts: []
-
-  - name: rabbitmq-indisponivel-dispara-e-recupera
-    interval: 1m
-    input_series:
-      - series: 'up{job="rabbitmq",instance="rabbitmq:15692"}'
-        values: '0 0 1 1'
-    alert_rule_test:
-      - eval_time: 1m
-        alertname: RabbitMQIndisponivel
-        exp_alerts:
-          - exp_labels:
-              instance: rabbitmq:15692
-              job: rabbitmq
-              service: rabbitmq
-              severity: critical
-            exp_annotations:
-              summary: "RabbitMQ indisponível para coleta de métricas"
-              description: "O endpoint Prometheus do RabbitMQ não responde em rabbitmq:15692 há mais de 30 segundos."
-      - eval_time: 2m
-        alertname: RabbitMQIndisponivel
-        exp_alerts: []
+{
+  "rule_files": [
+    "/etc/prometheus/alert.rules.yml"
+  ],
+  "evaluation_interval": "1m",
+  "tests": [
+    {
+      "name": "ServicoIndisponivel dispara e recupera",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{job=\"payment-api\",instance=\"replica-1\"}",
+          "values": "0+0x10 1+0x10"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "10m",
+          "alertname": "ServicoIndisponivel",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "job": "payment-api",
+                "instance": "replica-1",
+                "severity": "critical"
+              },
+              "exp_annotations": {
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "summary": "Instancia do payment-api indisponivel",
+                "description": "O servico payment-api esta fora do ar ha mais de 1 minuto."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "20m",
+          "alertname": "ServicoIndisponivel",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "PoolConexoesExaurido dispara e recupera",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "hikaricp_connections_active{job=\"payment-api\",instance=\"replica-1\",pool=\"HikariPool-1\"}",
+          "values": "9+0x10 0+0x10"
+        },
+        {
+          "series": "hikaricp_connections_max{job=\"payment-api\",instance=\"replica-1\",pool=\"HikariPool-1\"}",
+          "values": "10+0x21"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "10m",
+          "alertname": "PoolConexoesExaurido",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "job": "payment-api",
+                "instance": "replica-1",
+                "pool": "HikariPool-1",
+                "severity": "warning"
+              },
+              "exp_annotations": {
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "summary": "Pool de conexoes quase esgotado (payment-api)",
+                "description": "Mais de 80% das conexoes do pool de pagamentos estao em uso ha 1 minuto."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "20m",
+          "alertname": "PoolConexoesExaurido",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "ErroHttpElevado dispara e recupera",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "http_server_requests_seconds_count{job=\"payment-api\",instance=\"replica-1\",uri=\"/api/payments\",status=\"500\"}",
+          "values": "0+10x10 100+0x10"
+        },
+        {
+          "series": "http_server_requests_seconds_count{job=\"payment-api\",instance=\"replica-1\",uri=\"/api/payments\",status=\"200\"}",
+          "values": "0+90x21"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "10m",
+          "alertname": "ErroHttpElevado",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning"
+              },
+              "exp_annotations": {
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "summary": "Taxa de erro HTTP 5xx elevada (payment-api)",
+                "description": "Mais de 5% das requisicoes estao retornando erro 5xx nos ultimos 5 minutos."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "20m",
+          "alertname": "ErroHttpElevado",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "UsoCpuElevado dispara e recupera",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "process_cpu_usage{job=\"payment-api\",instance=\"replica-1\"}",
+          "values": "0.9+0x10 0+0x10"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "10m",
+          "alertname": "UsoCpuElevado",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "job": "payment-api",
+                "instance": "replica-1",
+                "severity": "warning"
+              },
+              "exp_annotations": {
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "summary": "Uso de CPU elevado (payment-api)",
+                "description": "O uso de CPU esta acima de 80% por mais de 5 minutos."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "20m",
+          "alertname": "UsoCpuElevado",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "UsoMemoriaElevado dispara e recupera",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "jvm_memory_used_bytes{job=\"payment-api\",instance=\"replica-1\",area=\"heap\",id=\"old\"}",
+          "values": "90+0x10 0+0x10"
+        },
+        {
+          "series": "jvm_memory_max_bytes{job=\"payment-api\",instance=\"replica-1\",area=\"heap\",id=\"old\"}",
+          "values": "100+0x21"
+        },
+        {
+          "series": "jvm_memory_used_bytes{job=\"payment-api\",instance=\"replica-1\",area=\"heap\",id=\"eden\"}",
+          "values": "0+0x21"
+        },
+        {
+          "series": "jvm_memory_max_bytes{job=\"payment-api\",instance=\"replica-1\",area=\"heap\",id=\"eden\"}",
+          "values": "-1+0x21"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "10m",
+          "alertname": "UsoMemoriaElevado",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "job": "payment-api",
+                "instance": "replica-1",
+                "severity": "warning"
+              },
+              "exp_annotations": {
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "summary": "Uso de memoria heap elevado (payment-api)",
+                "description": "Mais de 85% da heap JVM esta em uso ha 5 minutos."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "20m",
+          "alertname": "UsoMemoriaElevado",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "LatenciaElevada dispara e recupera",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "http_server_requests_seconds_bucket{job=\"payment-api\",instance=\"replica-1\",uri=\"/api/payments\",le=\"1\"}",
+          "values": "0+0x21"
+        },
+        {
+          "series": "http_server_requests_seconds_bucket{job=\"payment-api\",instance=\"replica-1\",uri=\"/api/payments\",le=\"5\"}",
+          "values": "0+100x10 1000+0x10"
+        },
+        {
+          "series": "http_server_requests_seconds_bucket{job=\"payment-api\",instance=\"replica-1\",uri=\"/api/payments\",le=\"+Inf\"}",
+          "values": "0+100x10 1000+0x10"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "10m",
+          "alertname": "LatenciaElevada",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning"
+              },
+              "exp_annotations": {
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "summary": "Latencia P95 acima de 2s (payment-api)",
+                "description": "O percentil 95 da latencia esta acima de 2 segundos."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "20m",
+          "alertname": "LatenciaElevada",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "RabbitMQIndisponivel dispara e recupera",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{job=\"rabbitmq\",instance=\"broker\"}",
+          "values": "0+0x10 1+0x10"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "10m",
+          "alertname": "RabbitMQIndisponivel",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "job": "rabbitmq",
+                "instance": "broker",
+                "severity": "critical",
+                "service": "rabbitmq"
+              },
+              "exp_annotations": {
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "summary": "RabbitMQ indisponível para coleta de métricas",
+                "description": "O endpoint Prometheus do RabbitMQ não responde em broker há mais de 30 segundos."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "20m",
+          "alertname": "RabbitMQIndisponivel",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "RabbitMQFilaGrande dispara e recupera",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "rabbitmq_detailed_queue_messages{job=\"rabbitmq-queues\",queue=\"payment.receipt.queue\"}",
+          "values": "6+0x10 0+0x10"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "10m",
+          "alertname": "RabbitMQFilaGrande",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "job": "rabbitmq-queues",
+                "queue": "payment.receipt.queue",
+                "severity": "warning"
+              },
+              "exp_annotations": {
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "summary": "Fila RabbitMQ com mais de 5 mensagens",
+                "description": "A fila RabbitMQ 'payment.receipt.queue' esta acumulando mensagens."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "20m",
+          "alertname": "RabbitMQFilaGrande",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "ServicoIndisponivelReceipt dispara e recupera",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{job=\"receipt-api\",instance=\"replica-1\"}",
+          "values": "0+0x10 1+0x10"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "10m",
+          "alertname": "ServicoIndisponivelReceipt",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "job": "receipt-api",
+                "instance": "replica-1",
+                "severity": "critical"
+              },
+              "exp_annotations": {
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "summary": "Instancia do receipt-api indisponivel",
+                "description": "O servico receipt-api esta fora do ar ha mais de 1 minuto."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "20m",
+          "alertname": "ServicoIndisponivelReceipt",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "ErroHttpElevadoReceipt dispara e recupera",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "http_server_requests_seconds_count{job=\"receipt-api\",instance=\"replica-1\",uri=\"/api/payments\",status=\"500\"}",
+          "values": "0+10x10 100+0x10"
+        },
+        {
+          "series": "http_server_requests_seconds_count{job=\"receipt-api\",instance=\"replica-1\",uri=\"/api/payments\",status=\"200\"}",
+          "values": "0+90x21"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "10m",
+          "alertname": "ErroHttpElevadoReceipt",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning"
+              },
+              "exp_annotations": {
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "summary": "Taxa de erro HTTP 5xx elevada (receipt-api)",
+                "description": "Mais de 5% das requisicoes do receipt-api estao retornando erro 5xx."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "20m",
+          "alertname": "ErroHttpElevadoReceipt",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "UsoCpuElevadoReceipt dispara e recupera",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "process_cpu_usage{job=\"receipt-api\",instance=\"replica-1\"}",
+          "values": "0.9+0x10 0+0x10"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "10m",
+          "alertname": "UsoCpuElevadoReceipt",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "job": "receipt-api",
+                "instance": "replica-1",
+                "severity": "warning"
+              },
+              "exp_annotations": {
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "summary": "Uso de CPU elevado (receipt-api)",
+                "description": "O uso de CPU do receipt-api esta acima de 80% por mais de 5 minutos."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "20m",
+          "alertname": "UsoCpuElevadoReceipt",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "UsoMemoriaElevadoReceipt dispara e recupera",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "jvm_memory_used_bytes{job=\"receipt-api\",instance=\"replica-1\",area=\"heap\",id=\"old\"}",
+          "values": "90+0x10 0+0x10"
+        },
+        {
+          "series": "jvm_memory_max_bytes{job=\"receipt-api\",instance=\"replica-1\",area=\"heap\",id=\"old\"}",
+          "values": "100+0x21"
+        },
+        {
+          "series": "jvm_memory_used_bytes{job=\"receipt-api\",instance=\"replica-1\",area=\"heap\",id=\"eden\"}",
+          "values": "0+0x21"
+        },
+        {
+          "series": "jvm_memory_max_bytes{job=\"receipt-api\",instance=\"replica-1\",area=\"heap\",id=\"eden\"}",
+          "values": "-1+0x21"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "10m",
+          "alertname": "UsoMemoriaElevadoReceipt",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "job": "receipt-api",
+                "instance": "replica-1",
+                "severity": "warning"
+              },
+              "exp_annotations": {
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "summary": "Uso de memoria heap elevado (receipt-api)",
+                "description": "Mais de 85% da heap JVM do receipt-api esta em uso."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "20m",
+          "alertname": "UsoMemoriaElevadoReceipt",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "LatenciaElevadaReceipt dispara e recupera",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "http_server_requests_seconds_bucket{job=\"receipt-api\",instance=\"replica-1\",uri=\"/api/payments\",le=\"1\"}",
+          "values": "0+0x21"
+        },
+        {
+          "series": "http_server_requests_seconds_bucket{job=\"receipt-api\",instance=\"replica-1\",uri=\"/api/payments\",le=\"5\"}",
+          "values": "0+100x10 1000+0x10"
+        },
+        {
+          "series": "http_server_requests_seconds_bucket{job=\"receipt-api\",instance=\"replica-1\",uri=\"/api/payments\",le=\"+Inf\"}",
+          "values": "0+100x10 1000+0x10"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "10m",
+          "alertname": "LatenciaElevadaReceipt",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning"
+              },
+              "exp_annotations": {
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "summary": "Latencia P95 acima de 2s (receipt-api)",
+                "description": "O percentil 95 da latencia do receipt-api esta acima de 2 segundos."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "20m",
+          "alertname": "LatenciaElevadaReceipt",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "PoolConexoesElevadoReceipt dispara e recupera",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "hikaricp_connections_active{job=\"receipt-api\",instance=\"replica-1\",pool=\"HikariPool-1\"}",
+          "values": "9+0x10 0+0x10"
+        },
+        {
+          "series": "hikaricp_connections_max{job=\"receipt-api\",instance=\"replica-1\",pool=\"HikariPool-1\"}",
+          "values": "10+0x21"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "10m",
+          "alertname": "PoolConexoesElevadoReceipt",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "job": "receipt-api",
+                "instance": "replica-1",
+                "pool": "HikariPool-1",
+                "severity": "warning"
+              },
+              "exp_annotations": {
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "summary": "Pool de conexoes acima de 80% (receipt-api)",
+                "description": "Mais de 80% das conexoes do pool Hikari estao em uso ha 5 minutos."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "20m",
+          "alertname": "PoolConexoesElevadoReceipt",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "OutboxPaymentPendente dispara e recupera",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "payment_outbox_pending{job=\"payment-api\",instance=\"replica-1\"}",
+          "values": "3+0x10 0+0x10"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "10m",
+          "alertname": "OutboxPaymentPendente",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "job": "payment-api",
+                "instance": "replica-1",
+                "severity": "warning"
+              },
+              "exp_annotations": {
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "summary": "Eventos aguardando publicação no outbox",
+                "description": "O outbox do Payment mantém 3 evento(s) sem confirmação de publicação."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "20m",
+          "alertname": "OutboxPaymentPendente",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "OutboxPaymentAtrasado dispara e recupera",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "payment_outbox_oldest_pending_seconds{job=\"payment-api\",instance=\"replica-1\"}",
+          "values": "90+0x10 0+0x10"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "10m",
+          "alertname": "OutboxPaymentAtrasado",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "job": "payment-api",
+                "instance": "replica-1",
+                "severity": "critical"
+              },
+              "exp_annotations": {
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "summary": "Evento de pagamento aguardando há mais de 1 minuto",
+                "description": "O relay não publicou eventos pendentes; verifique broker, conectividade e tentativas."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "20m",
+          "alertname": "OutboxPaymentAtrasado",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "ReciboNaDlq dispara e recupera",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "rabbitmq_detailed_queue_messages{job=\"rabbitmq-queues\",queue=\"payment.receipt.dlq\"}",
+          "values": "6+0x10 0+0x10"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "10m",
+          "alertname": "ReciboNaDlq",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "job": "rabbitmq-queues",
+                "queue": "payment.receipt.dlq",
+                "severity": "warning"
+              },
+              "exp_annotations": {
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "summary": "Há mensagens na DLQ de comprovantes",
+                "description": "A fila payment.receipt.dlq contém mensagens que precisam de análise e redrive controlado."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "20m",
+          "alertname": "ReciboNaDlq",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "ReplicasPaymentInsuficientes dispara e recupera",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{job=\"payment-api\",instance=\"replica-1\"}",
+          "values": "1+0x21"
+        },
+        {
+          "series": "up{job=\"payment-api\",instance=\"replica-2\"}",
+          "values": "0+0x10 1+0x10"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "10m",
+          "alertname": "ReplicasPaymentInsuficientes",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning",
+                "job": "payment-api"
+              },
+              "exp_annotations": {
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "summary": "Payment com menos de duas réplicas coletadas",
+                "description": "Verifique containers, readiness, DNS e coleta antes de recriar a réplica."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "20m",
+          "alertname": "ReplicasPaymentInsuficientes",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "ReplicasReceiptInsuficientes dispara e recupera",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{job=\"receipt-api\",instance=\"replica-1\"}",
+          "values": "1+0x21"
+        },
+        {
+          "series": "up{job=\"receipt-api\",instance=\"replica-2\"}",
+          "values": "0+0x10 1+0x10"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "10m",
+          "alertname": "ReplicasReceiptInsuficientes",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning",
+                "job": "receipt-api"
+              },
+              "exp_annotations": {
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "summary": "Receipt com menos de duas réplicas coletadas",
+                "description": "Verifique containers, readiness, DNS e coleta antes de recriar a réplica."
+              }
+            }
+          ]
+        },
+        {
+          "eval_time": "20m",
+          "alertname": "ReplicasReceiptInsuficientes",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "payment-api desapareceu do DNS",
+      "interval": "1m",
+      "input_series": [],
+      "alert_rule_test": [
+        {
+          "eval_time": "2m",
+          "alertname": "ReplicasPaymentInsuficientes",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning",
+                "job": "payment-api"
+              },
+              "exp_annotations": {
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "summary": "Payment com menos de duas réplicas coletadas",
+                "description": "Verifique containers, readiness, DNS e coleta antes de recriar a réplica."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "payment-api com duas réplicas saudáveis",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{job=\"payment-api\",instance=\"replica-1\"}",
+          "values": "1+0x5"
+        },
+        {
+          "series": "up{job=\"payment-api\",instance=\"replica-2\"}",
+          "values": "1+0x5"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "2m",
+          "alertname": "ReplicasPaymentInsuficientes",
+          "exp_alerts": []
+        }
+      ]
+    },
+    {
+      "name": "receipt-api desapareceu do DNS",
+      "interval": "1m",
+      "input_series": [],
+      "alert_rule_test": [
+        {
+          "eval_time": "2m",
+          "alertname": "ReplicasReceiptInsuficientes",
+          "exp_alerts": [
+            {
+              "exp_labels": {
+                "severity": "warning",
+                "job": "receipt-api"
+              },
+              "exp_annotations": {
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "summary": "Receipt com menos de duas réplicas coletadas",
+                "description": "Verifique containers, readiness, DNS e coleta antes de recriar a réplica."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "receipt-api com duas réplicas saudáveis",
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{job=\"receipt-api\",instance=\"replica-1\"}",
+          "values": "1+0x5"
+        },
+        {
+          "series": "up{job=\"receipt-api\",instance=\"replica-2\"}",
+          "values": "1+0x5"
+        }
+      ],
+      "alert_rule_test": [
+        {
+          "eval_time": "2m",
+          "alertname": "ReplicasReceiptInsuficientes",
+          "exp_alerts": []
+        }
+      ]
+    }
+  ]
+}

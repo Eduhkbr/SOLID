@@ -14,6 +14,26 @@ import static org.mockito.Mockito.*;
 class PaymentEventListenerAdapterTest {
 
     @Test
+    void invalidEventDoesNotReachUseCase() {
+        ProcessPaymentEventUseCase useCase=mock(ProcessPaymentEventUseCase.class);
+        PaymentEventListenerAdapter adapter=new PaymentEventListenerAdapter(useCase);
+        org.junit.jupiter.api.Assertions.assertThrows(org.springframework.amqp.AmqpRejectAndDontRequeueException.class,
+                () -> adapter.onPaymentProcessed(new PaymentProcessedEventDTO()));
+        verifyNoInteractions(useCase);
+    }
+
+    @Test
+    void invalidVersionDoesNotReachUseCase() {
+        ProcessPaymentEventUseCase useCase=mock(ProcessPaymentEventUseCase.class);
+        PaymentEventListenerAdapter adapter=new PaymentEventListenerAdapter(useCase);
+        var now=LocalDateTime.now();
+        var event=new PaymentProcessedEventDTO(UUID.randomUUID(),"BOLETO",BigDecimal.TEN,"PENDING",now,now,UUID.randomUUID(),2L);
+        org.junit.jupiter.api.Assertions.assertThrows(org.springframework.amqp.AmqpRejectAndDontRequeueException.class,
+                () -> adapter.onPaymentProcessed(event));
+        verifyNoInteractions(useCase);
+    }
+
+    @Test
     void mapsPaymentEventAndDelegatesProcessing() {
         ProcessPaymentEventUseCase useCase = mock(ProcessPaymentEventUseCase.class);
         PaymentEventListenerAdapter adapter = new PaymentEventListenerAdapter(useCase);

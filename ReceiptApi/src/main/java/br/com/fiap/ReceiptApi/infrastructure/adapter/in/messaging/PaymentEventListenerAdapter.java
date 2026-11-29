@@ -24,6 +24,7 @@ public class PaymentEventListenerAdapter {
 
     @RabbitListener(queues = "${app.rabbitmq.queue.receipt}")
     public void onPaymentProcessed(PaymentProcessedEventDTO event){
+        validate(event);
         logger.info("Evento de pagamento recebido: {} com status {}", event.getPaymentId(), event.getStatus());
 
         UUID eventId = event.getEventId() == null ? legacyEventId(event) : event.getEventId();
@@ -40,6 +41,20 @@ public class PaymentEventListenerAdapter {
 
         // O caso de uso só retorna após commit; o container confirma a entrega após o retorno.
         processPaymentEvent.process(eventId, aggregateVersion, paymentVO);
+    }
+
+    private void validate(PaymentProcessedEventDTO event) {
+        if (event == null || event.getPaymentId() == null || event.getAmount() == null
+                || event.getAmount().signum() <= 0 || event.getAmount().stripTrailingZeros().scale() > 2
+                || event.getCreatedAt() == null || event.getProcessedAt() == null
+                || !java.util.Set.of("PIX", "BOLETO", "CREDIT_CARD").contains(String.valueOf(event.getPaymentMethod()))
+                || !java.util.Set.of("PENDING", "REFUNDED").contains(String.valueOf(event.getStatus()))) {
+            throw new org.springframework.amqp.AmqpRejectAndDontRequeueException("Evento de pagamento inválido");
+        }
+        long expected = "REFUNDED".equals(event.getStatus()) ? 2L : 1L;
+        if (event.getAggregateVersion() != null && event.getAggregateVersion() != expected) {
+            throw new org.springframework.amqp.AmqpRejectAndDontRequeueException("Versão incompatível com o estado do evento");
+        }
     }
 
     private UUID legacyEventId(PaymentProcessedEventDTO event) {

@@ -19,6 +19,7 @@ groups:
         labels:
           severity: critical
         annotations:
+          runbook_url: "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md"
           summary: "Instancia do payment-api indisponivel"
           description: "O servico payment-api esta fora do ar ha mais de 1 minuto."
 
@@ -28,15 +29,17 @@ groups:
         labels:
           severity: warning
         annotations:
+          runbook_url: "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md"
           summary: "Pool de conexoes quase esgotado (payment-api)"
           description: "Mais de 80% das conexoes do pool de pagamentos estao em uso ha 1 minuto."
 
       - alert: ErroHttpElevado
-        expr: sum(rate(http_server_requests_seconds_count{job="payment-api",status=~"5.."}[5m])) / sum(rate(http_server_requests_seconds_count{job="payment-api"}[5m])) > 0.05
+        expr: sum(rate(http_server_requests_seconds_count{job="payment-api",uri=~"/api/.*",status=~"5.."}[5m])) / sum(rate(http_server_requests_seconds_count{job="payment-api",uri=~"/api/.*"}[5m])) > 0.05
         for: 5m
         labels:
           severity: warning
         annotations:
+          runbook_url: "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md"
           summary: "Taxa de erro HTTP 5xx elevada (payment-api)"
           description: "Mais de 5% das requisicoes estao retornando erro 5xx nos ultimos 5 minutos."
 
@@ -46,24 +49,27 @@ groups:
         labels:
           severity: warning
         annotations:
+          runbook_url: "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md"
           summary: "Uso de CPU elevado (payment-api)"
           description: "O uso de CPU esta acima de 80% por mais de 5 minutos."
 
       - alert: UsoMemoriaElevado
-        expr: jvm_memory_used_bytes{area="heap",job="payment-api"} / jvm_memory_max_bytes{area="heap",job="payment-api"} > 0.85
+        expr: sum by(job,instance)(jvm_memory_used_bytes{area="heap",job="payment-api"}) / sum by(job,instance)(jvm_memory_max_bytes{area="heap",job="payment-api"} > 0) > 0.85
         for: 5m
         labels:
           severity: warning
         annotations:
+          runbook_url: "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md"
           summary: "Uso de memoria heap elevado (payment-api)"
           description: "Mais de 85% da heap JVM esta em uso ha 5 minutos."
 
       - alert: LatenciaElevada
-        expr: histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{job="payment-api"}[5m])) by (le)) > 2
+        expr: histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{job="payment-api",uri=~"/api/.*"}[5m])) by (le)) > 2
         for: 5m
         labels:
           severity: warning
         annotations:
+          runbook_url: "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md"
           summary: "Latencia P95 acima de 2s (payment-api)"
           description: "O percentil 95 da latencia esta acima de 2 segundos."
 
@@ -75,6 +81,7 @@ groups:
           severity: critical
           service: rabbitmq
         annotations:
+          runbook_url: "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md"
           summary: "RabbitMQ indisponível para coleta de métricas"
           description: "O endpoint Prometheus do RabbitMQ não responde em {{ $labels.instance }} há mais de 30 segundos."
 
@@ -85,6 +92,7 @@ groups:
         labels:
           severity: warning
         annotations:
+          runbook_url: "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md"
           summary: "Fila RabbitMQ com mais de 5 mensagens"
           description: "A fila RabbitMQ '{{ $labels.queue }}' esta acumulando mensagens."
 
@@ -96,15 +104,17 @@ groups:
         labels:
           severity: critical
         annotations:
+          runbook_url: "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md"
           summary: "Instancia do receipt-api indisponivel"
           description: "O servico receipt-api esta fora do ar ha mais de 1 minuto."
 
       - alert: ErroHttpElevadoReceipt
-        expr: sum(rate(http_server_requests_seconds_count{job="receipt-api",status=~"5.."}[5m])) / sum(rate(http_server_requests_seconds_count{job="receipt-api"}[5m])) > 0.05
+        expr: sum(rate(http_server_requests_seconds_count{job="receipt-api",uri=~"/api/.*",status=~"5.."}[5m])) / sum(rate(http_server_requests_seconds_count{job="receipt-api",uri=~"/api/.*"}[5m])) > 0.05
         for: 5m
         labels:
           severity: warning
         annotations:
+          runbook_url: "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md"
           summary: "Taxa de erro HTTP 5xx elevada (receipt-api)"
           description: "Mais de 5% das requisicoes do receipt-api estao retornando erro 5xx."
 
@@ -114,24 +124,27 @@ groups:
         labels:
           severity: warning
         annotations:
+          runbook_url: "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md"
           summary: "Uso de CPU elevado (receipt-api)"
           description: "O uso de CPU do receipt-api esta acima de 80% por mais de 5 minutos."
 
       - alert: UsoMemoriaElevadoReceipt
-        expr: jvm_memory_used_bytes{area="heap",job="receipt-api"} / jvm_memory_max_bytes{area="heap",job="receipt-api"} > 0.85
+        expr: sum by(job,instance)(jvm_memory_used_bytes{area="heap",job="receipt-api"}) / sum by(job,instance)(jvm_memory_max_bytes{area="heap",job="receipt-api"} > 0) > 0.85
         for: 5m
         labels:
           severity: warning
         annotations:
+          runbook_url: "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md"
           summary: "Uso de memoria heap elevado (receipt-api)"
           description: "Mais de 85% da heap JVM do receipt-api esta em uso."
 
       - alert: LatenciaElevadaReceipt
-        expr: histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{job="receipt-api"}[5m])) by (le)) > 2
+        expr: histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{job="receipt-api",uri=~"/api/.*"}[5m])) by (le)) > 2
         for: 5m
         labels:
           severity: warning
         annotations:
+          runbook_url: "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md"
           summary: "Latencia P95 acima de 2s (receipt-api)"
           description: "O percentil 95 da latencia do receipt-api esta acima de 2 segundos."
 
@@ -141,6 +154,7 @@ groups:
         labels:
           severity: warning
         annotations:
+          runbook_url: "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md"
           summary: "Pool de conexoes acima de 80% (receipt-api)"
           description: "Mais de 80% das conexoes do pool Hikari estao em uso ha 5 minutos."
 
@@ -150,6 +164,7 @@ groups:
         labels:
           severity: warning
         annotations:
+          runbook_url: "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md"
           summary: "Eventos aguardando publicação no outbox"
           description: "O outbox do Payment mantém {{ $value }} evento(s) sem confirmação de publicação."
 
@@ -159,6 +174,7 @@ groups:
         labels:
           severity: critical
         annotations:
+          runbook_url: "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md"
           summary: "Evento de pagamento aguardando há mais de 1 minuto"
           description: "O relay não publicou eventos pendentes; verifique broker, conectividade e tentativas."
 
@@ -168,5 +184,29 @@ groups:
         labels:
           severity: warning
         annotations:
+          runbook_url: "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md"
           summary: "Há mensagens na DLQ de comprovantes"
           description: "A fila {{ $labels.queue }} contém mensagens que precisam de análise e redrive controlado."
+
+      # DNS remove alvos de containers parados. up == 0 sozinho perde esse caso.
+      # No laboratório esperamos duas réplicas; ajustar a meta ao alterar a escala.
+      - alert: ReplicasPaymentInsuficientes
+        expr: sum(up{job="payment-api"}) < 2 or absent(up{job="payment-api"})
+        for: 30s
+        labels:
+          severity: warning
+          job: payment-api
+        annotations:
+          runbook_url: "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md"
+          summary: "Payment com menos de duas réplicas coletadas"
+          description: "Verifique containers, readiness, DNS e coleta antes de recriar a réplica."
+      - alert: ReplicasReceiptInsuficientes
+        expr: sum(up{job="receipt-api"}) < 2 or absent(up{job="receipt-api"})
+        for: 30s
+        labels:
+          severity: warning
+          job: receipt-api
+        annotations:
+          runbook_url: "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md"
+          summary: "Receipt com menos de duas réplicas coletadas"
+          description: "Verifique containers, readiness, DNS e coleta antes de recriar a réplica."

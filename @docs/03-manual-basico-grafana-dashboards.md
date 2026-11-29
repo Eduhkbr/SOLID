@@ -1,27 +1,7 @@
-# Dashboards no Grafana
+# Uso dos painéis no Grafana
 
-## 1. Importando Dashboards Oficiais
+Entre em http://localhost:3000 com GRAFANA_USER e GRAFANA_PASSWORD do seu .env. Abra a pasta SOLID. Os arquivos em grafana/provisioning e grafana/dashboards configuram fontes de dados, painéis e links; mudanças duradouras devem ser revisadas no Git.
 
-1. Acesse o Grafana em http://localhost:3000 (usuário: admin, senha: admin ou a definida).
-2. No menu lateral, clique em “+” > “Import”.
-3. No campo “Import via grafana.com”, insira o código do dashboard desejado:
-   - **PostgreSQL**: 9628 ([link](https://grafana.com/grafana/dashboards/9628))
-   - **RabbitMQ**: 10991 ([link](https://grafana.com/grafana/dashboards/10991))
-   - **Spring Boot**: 10280 ([link](https://grafana.com/grafana/dashboards/10280))
-4. Clique em “Load”.
-5. Selecione a fonte de dados Prometheus e clique em “Import”.
-6. O dashboard aparecerá no menu inicial do Grafana.
+SOLID Observability apresenta alvos, RED, JVM, Hikari, outbox e filas. SOLID Logs reúne logs das duas APIs. O painel Explore contém consultas editáveis em PromQL, LogQL e TraceQL. Selecione a janela em que a experiência ocorreu. Painel vazio pode indicar falta de tráfego, filtro incorreto ou falha de coleta; não conclua sucesso automaticamente.
 
----
-
-## Dicas
-- Você pode exportar e importar dashboards usando o menu de opções do dashboard.
-- Compartilhe o JSON do dashboard para replicar em outros ambientes.
-- Explore o Grafana Labs para mais dashboards prontos: https://grafana.com/grafana/dashboards
-
----
-
-**Resumo:**
-- Importe dashboards prontos para PostgreSQL, RabbitMQ e Spring Boot.
-- Crie dashboards customizados conforme a necessidade do seu time.
-- Use queries PromQL e logs Loki para visualização completa.
+No Loki use service_name para selecionar o serviço e trace_id para localizar uma operação. No Tempo abra a operação e navegue para os logs. O [guia principal](../README.md#sinais-e-painéis) contém consultas completas e explica as limitações. Logs de infraestrutura são consultados com docker compose logs.

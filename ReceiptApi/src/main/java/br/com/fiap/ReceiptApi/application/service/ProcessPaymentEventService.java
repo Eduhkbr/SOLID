@@ -27,11 +27,15 @@ public class ProcessPaymentEventService implements ProcessPaymentEventUseCase {
     @Override
     @Transactional
     public void process(UUID eventId, long aggregateVersion, PaymentVO payment) {
+        processedEventRepository.lockPayment(payment.id());
+        long latest = processedEventRepository.latestVersion(payment.id());
         if (!processedEventRepository.registerIfAbsent(eventId, payment.id(), aggregateVersion)) {
             logger.info("Evento {} já foi aplicado; reentrega ignorada.", eventId);
             return;
         }
 
+        // Registrar também o evento antigo permite reconhecer sua reentrega, sem regredir estado.
+        if (aggregateVersion <= latest) return;
         if ("REFUNDED".equals(payment.status())) {
             receiptService.updateForRefund(payment);
         } else {

@@ -9,6 +9,8 @@ from threading import Lock
 
 OUTPUT = Path("/data/notifications.jsonl")
 LOCK = Lock()
+MAX_BODY = 1024 * 1024
+MAX_FILE = 2 * 1024 * 1024
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -16,10 +18,12 @@ class Handler(BaseHTTPRequestHandler):
         if self.path != "/notifications":
             self.send_error(404)
             return
-        try:
-            notifications = [json.loads(line) for line in OUTPUT.read_text(encoding="utf-8").splitlines()]
-        except FileNotFoundError:
+        # Leitura e append compartilham lock para não ler uma linha pela metade.
+        with LOCK:
             notifications = []
+            for source in (OUTPUT.with_suffix('.jsonl.1'), OUTPUT):
+                if source.exists():
+                    notifications.extend(json.loads(line) for line in source.read_text(encoding="utf-8").splitlines())
         body = json.dumps(notifications, ensure_ascii=False).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -31,7 +35,14 @@ class Handler(BaseHTTPRequestHandler):
         if self.path != "/notifications":
             self.send_error(404)
             return
-        length = int(self.headers.get("Content-Length", "0"))
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            self.send_error(400, "Content-Length inválido")
+            return
+        if length <= 0 or length > MAX_BODY:
+            self.send_error(413, "Tamanho fora do limite")
+            return
         try:
             notification = json.loads(self.rfile.read(length))
         except (json.JSONDecodeError, UnicodeDecodeError):
@@ -39,6 +50,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         with LOCK:
             OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+            # Receiver didático: dois arquivos pequenos, sem crescimento ilimitado.
+            if OUTPUT.exists() and OUTPUT.stat().st_size >= MAX_FILE:
+                OUTPUT.replace(OUTPUT.with_suffix('.jsonl.1'))
             with OUTPUT.open("a", encoding="utf-8") as output:
                 output.write(json.dumps(notification, ensure_ascii=False) + "\n")
         self.send_response(200)

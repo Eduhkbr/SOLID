@@ -1,1 +1,78 @@
-{"annotations":{"list":[]},"editable":true,"panels":[{"title":"Logs - Payment API","type":"logs","gridPos":{"h":10,"w":24,"x":0,"y":0},"targets":[{"expr":"{service=\"payment-api\"}","refId":"A"}],"datasource":{"type":"loki","uid":"loki"}},{"title":"Logs - Receipt API","type":"logs","gridPos":{"h":10,"w":24,"x":0,"y":10},"targets":[{"expr":"{service=\"receipt-api\"}","refId":"A"}],"datasource":{"type":"loki","uid":"loki"}},{"title":"Logs - PostgreSQL","type":"logs","gridPos":{"h":8,"w":24,"x":0,"y":20},"targets":[{"expr":"{service=\"postgres-payments\"} ","refId":"A"},{"expr":"{service=\"postgres-receipts\"}","refId":"B"}],"datasource":{"type":"loki","uid":"loki"}},{"title":"Logs - RabbitMQ","type":"logs","gridPos":{"h":8,"w":24,"x":0,"y":28},"targets":[{"expr":"{service=\"rabbitmq\"}","refId":"A"}],"datasource":{"type":"loki","uid":"loki"}},{"title":"Logs - Nginx","type":"logs","gridPos":{"h":8,"w":24,"x":0,"y":36},"targets":[{"expr":"{service=\"nginx-lb\"}","refId":"A"}],"datasource":{"type":"loki","uid":"loki"}},{"title":"Logs - Infraestrutura (Prometheus/Loki/Tempo)","type":"logs","gridPos":{"h":8,"w":24,"x":0,"y":44},"targets":[{"expr":"{service=~\"prometheus|loki|tempo|alertmanager|alloy\"}","refId":"A"}],"datasource":{"type":"loki","uid":"loki"}},{"title":"ERROR/WARN por Servico (rate)","type":"timeseries","gridPos":{"h":8,"w":24,"x":0,"y":52},"targets":[{"expr":"sum(count_over_time({service=~\"payment-api|receipt-api\"} |~ \"(?i)error|exception\" [1m])) by (service)","legendFormat":"{{service}} errors","refId":"A"},{"expr":"sum(count_over_time({service=~\"payment-api|receipt-api\"} |~ \"(?i)warn\" [1m])) by (service)","legendFormat":"{{service}} warns","refId":"B"}],"datasource":{"type":"loki","uid":"loki"}}],"schemaVersion":39,"tags":["solid","logs","loki"],"templating":{"list":[]},"time":{"from":"now-1h","to":"now"},"title":"SOLID - Logs Centralizados (Loki)","uid":"solid-logs-loki"}
+{
+  "annotations": {
+    "list": []
+  },
+  "editable": true,
+  "panels": [
+    {
+      "title": "Logs - Payment API",
+      "type": "logs",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "expr": "{service_name=\"payment-api\"}",
+          "refId": "A"
+        }
+      ],
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      }
+    },
+    {
+      "title": "Logs - Receipt API",
+      "type": "logs",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 10
+      },
+      "targets": [
+        {
+          "expr": "{service_name=\"receipt-api\"}",
+          "refId": "A"
+        }
+      ],
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      }
+    },
+    {
+      "id": 99,
+      "title": "Logs de infraestrutura",
+      "type": "text",
+      "gridPos": {
+        "h": 5,
+        "w": 24,
+        "x": 0,
+        "y": 20
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "As APIs enviam logs OTLP ao Alloy. Banco, broker e gateway mantêm logs no console.\n\n```powershell\ndocker compose logs --tail 100 nginx-lb rabbitmq postgres-payments postgres-receipts\n```"
+      }
+    }
+  ],
+  "schemaVersion": 39,
+  "tags": [
+    "solid",
+    "logs",
+    "loki"
+  ],
+  "templating": {
+    "list": []
+  },
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "title": "SOLID Logs",
+  "uid": "solid-logs-loki"
+}
