@@ -30,3 +30,4 @@ jobs:
             PaymentSolidApi/target/failsafe-reports/
             ReceiptApi/target/surefire-reports/
             ReceiptApi/target/failsafe-reports/
+            !.validation/**/private/**

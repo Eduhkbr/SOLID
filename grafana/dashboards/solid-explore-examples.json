@@ -62,7 +62,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "## Consultas para começar\n\nUse os atalhos no topo do dashboard para abrir cada consulta diretamente no **Explore**. O intervalo inicial é a última hora; gere uma transação Payment para produzir sinais recentes.\n\n- **Prometheus:** taxa de requisições HTTP por serviço e endpoint.\n- **Loki:** logs de Payment e Receipt em formato JSON.\n- **Tempo:** traces recebidos do serviço Payment via OpenTelemetry.\n\nNo Explore, ajuste o intervalo, execute a consulta e use os campos/labels para restringir a investigação. A partir dos logs, siga o `trace_id` até o trace correspondente no Tempo."
+        "content": "## Consultas para começar\n\nUse os atalhos no topo do dashboard para abrir cada consulta diretamente no **Explore**. O intervalo inicial é a última hora; gere uma transação Payment para produzir sinais recentes.\n\n- **Prometheus:** taxa de requisições HTTP por serviço e endpoint.\n- **Loki:** logs OTLP de Payment e Receipt, com metadata estruturada.\n- **Tempo:** traces recebidos do serviço Payment via OpenTelemetry.\n\nNo Explore, ajuste o intervalo, execute a consulta e use os campos/labels para restringir a investigação. A partir dos logs, siga o `trace_id` até o trace correspondente no Tempo."
       }
     }
   ]

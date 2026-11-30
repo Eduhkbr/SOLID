@@ -11,6 +11,11 @@ import org.springframework.stereotype.Component;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
+/**
+ * Fronteira AMQP: valida o contrato e converte a mensagem para o caso de uso.
+ * A configuração do listener limita retries e encaminha falhas finais à DLQ.
+ * Não capturamos a exceção para fingir sucesso: isso confirmaria uma entrega sem efeito.
+ */
 @Component
 public class PaymentEventListenerAdapter {
 

@@ -8,6 +8,12 @@ import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Reserva trabalho no banco antes de publicar. SKIP LOCKED permite que outra
+ * réplica pegue outro evento, sem esperar pelo que já foi reservado.
+ * A reserva vence em 30 s: uma queda do relay não prende o evento para sempre.
+ * ATTEMPT_COUNT identifica a tentativa dona da reserva (proteção contra retorno atrasado).
+ */
 @Repository
 public class PaymentOutboxRepository {
 
@@ -46,6 +52,8 @@ public class PaymentOutboxRepository {
 
     @Transactional
     public void markPublished(UUID eventId, int attemptCount) {
+        // Se a reserva venceu e outra réplica assumiu, uma tentativa antiga não pode
+        // confirmar ou desfazer a reserva nova. O WHERE exige a tentativa corrente.
         jdbcTemplate.update("""
                 UPDATE PAYMENT_OUTBOX
                 SET PUBLISHED_AT = CURRENT_TIMESTAMP, LOCKED_UNTIL = NULL, LAST_ERROR = NULL
@@ -67,6 +75,8 @@ public class PaymentOutboxRepository {
     }
 
     public long pendingCount() {
+        // Todas as réplicas consultam a mesma tabela. No Prometheus usamos max(),
+        // pois somar este gauge contaria várias vezes os mesmos eventos pendentes.
         Long count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM PAYMENT_OUTBOX WHERE PUBLISHED_AT IS NULL", Long.class);
         return count == null ? 0L : count;

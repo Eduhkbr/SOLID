@@ -57,7 +57,8 @@
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
-      }
+      },
+      "id": 1
     },
     {
       "title": "Alertas Disparando",
@@ -94,7 +95,8 @@
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
-      }
+      },
+      "id": 2
     },
     {
       "title": "Uptime",
@@ -125,7 +127,8 @@
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
-      }
+      },
+      "id": 3
     },
     {
       "title": "Request Rate (req/s)",
@@ -151,7 +154,8 @@
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
-      }
+      },
+      "id": 4
     },
     {
       "title": "HTTP Error Rate 5xx",
@@ -177,7 +181,8 @@
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
-      }
+      },
+      "id": 5
     },
     {
       "title": "Latencia P95 (ms)",
@@ -208,7 +213,8 @@
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
-      }
+      },
+      "id": 6
     },
     {
       "title": "Latencia P99 (ms)",
@@ -239,7 +245,8 @@
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
-      }
+      },
+      "id": 7
     },
     {
       "title": "JVM Heap Usage (%)",
@@ -288,7 +295,8 @@
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
-      }
+      },
+      "id": 8
     },
     {
       "title": "CPU Usage",
@@ -319,7 +327,8 @@
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
-      }
+      },
+      "id": 9
     },
     {
       "title": "HikariCP Conexoes",
@@ -355,7 +364,8 @@
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
-      }
+      },
+      "id": 10
     },
     {
       "title": "RabbitMQ Filas",
@@ -399,7 +409,8 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Métricas de fila coletadas pelo endpoint /metrics/detailed do plugin rabbitmq_prometheus. O painel de disponibilidade abaixo monitora o endpoint agregado."
+      "description": "Métricas de fila coletadas pelo endpoint /metrics/detailed do plugin rabbitmq_prometheus. O painel de disponibilidade abaixo monitora o endpoint agregado.",
+      "id": 11
     },
     {
       "title": "PostgreSQL Transactions/s",
@@ -426,7 +437,8 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Taxa de commits e rollbacks por banco e instância, coletadas pelos dois postgres_exporter."
+      "description": "Taxa de commits e rollbacks por banco e instância, coletadas pelos dois postgres_exporter.",
+      "id": 12
     },
     {
       "title": "JVM Threads",
@@ -452,7 +464,8 @@
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
-      }
+      },
+      "id": 15
     },
     {
       "id": 13,

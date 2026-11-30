@@ -22,7 +22,8 @@
       "datasource": {
         "type": "loki",
         "uid": "loki"
-      }
+      },
+      "id": 1
     },
     {
       "title": "Logs - Receipt API",
@@ -42,7 +43,8 @@
       "datasource": {
         "type": "loki",
         "uid": "loki"
-      }
+      },
+      "id": 2
     },
     {
       "id": 99,

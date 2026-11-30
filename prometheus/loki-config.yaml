@@ -1,7 +1,9 @@
 # loki-config.yaml
 # Configuracao do Loki 3.x (armazenamento de logs)
 
-# Se true, exige autenticação para endpoints do Loki
+# Controla multitenancy (X-Scope-OrgID), não implementa login/autenticação.
+# O laboratório usa um tenant e publica somente em loopback; produção exige
+# uma fronteira de acesso apropriada, por exemplo um proxy autenticado.
 auth_enabled: false
 
 server:
@@ -36,6 +38,8 @@ schema_config:
 limits_config:
   retention_period: 24h
   allow_structured_metadata: true
+  # OTLP guarda trace_id/span_id como metadata; as consultas filtram esses campos
+  # sem criar uma série indexada para cada identificador de operação.
   reject_old_samples: true
   reject_old_samples_max_age: 168h
   max_entries_limit_per_query: 5000

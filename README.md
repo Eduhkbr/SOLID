@@ -47,6 +47,8 @@ Pagamento e evento são gravados na mesma transação. O relay exige confirm e a
 
 ## Réplicas e falhas
 
+Para usar o Postman, importe as três collections e o environment de [`postman/`](postman/README.md). Há testes de contratos, uma jornada correlacionada nas ferramentas e pastas de falhas com comandos Docker completos. O [roteiro de apresentação do código](docs/roteiro-codigo-professor.md) liga cada arquivo, mecanismo e experimento à evidência exigida.
+
 ```powershell
 1..6 | ForEach-Object { curl.exe -s http://localhost:18080/api/payments/host }
 docker compose up -d --scale payment-api=1 payment-api
@@ -99,7 +101,7 @@ Requisitos adicionais: Python 3.11+ e PowerShell 7. Informe o nome do seu execut
 ./scripts/verify-lab.ps1 -Python python
 ```
 
-A suíte cria projeto e portas exclusivos; executa validações de Compose, Alloy e todas as regras; compila/testa com JDK 25; usa PostgreSQL real; inicia réplicas e testa HTTP, mensagens, falhas, recuperação, persistência, encerramento gracioso, métricas, logs e traces. Confere também o alerta real de perda de réplica, até a notificação resolved. Os relatórios ficam em `.validation/aula-verify-...` e nos `target/*-reports` das APIs. Consulte os relatórios da execução; a presença de um teste não é evidência de aprovação.
+A suíte cria projeto e portas exclusivos; executa validações de Compose, Alloy e todas as regras; compila/testa com JDK 25; usa PostgreSQL real; inicia réplicas e testa HTTP, mensagens, falhas, recuperação, persistência, encerramento gracioso, métricas, logs e traces. Executa os mesmos JSON do Postman pelo Newman, inclusive as fases de falha e recuperação. Consulta cada target dos dashboards pelo Grafana, testa atalhos Explore e as consultas provisionadas de Tempo para logs. Confere também o alerta real de perda de réplica, até a notificação resolved. Os relatórios ficam em `.validation/aula-verify-...` e nos `target/*-reports` das APIs. Consulte `newman.json`, `presentation.json`, `observability.json` e `runtime.json`; a presença de um teste não é evidência de aprovação. Credenciais e relatórios brutos do Newman permanecem em `private/`, excluído do artefato público do CI.
 
 O script remove somente seus próprios containers, redes, volumes descartáveis e imagens das APIs criadas naquela execução. `-KeepResources` preserva o cenário para diagnóstico deliberado. Não use o mesmo nome de projeto em execuções concorrentes. Não execute a suíte em volumes com dados que deseja preservar.
 

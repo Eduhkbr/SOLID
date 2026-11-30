@@ -1,0 +1,1637 @@
+{
+  "info": {
+    "_postman_id": "a15863f8-da2f-583b-a766-dfb37156e287",
+    "name": "02-Observabilidade",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Executar na ordem com todas as réplicas saudáveis. A collection cria uma jornada própria e comprova métricas, logs e trace; Grafana consulta os backends. Não provoca falhas nem injeta alertas. Esperas são limitadas. Falhas e notificações ficam na collection 03 e na suíte do professor."
+  },
+  "item": [
+    {
+      "name": "01 Prontidão das ferramentas",
+      "description": "",
+      "item": [
+        {
+          "id": "3191c8ba-6844-5890-9c36-cf0d97d7b1be",
+          "name": "Grafana banco e versão",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{grafanaUrl}}/api/health",
+            "description": "",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{grafanaUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{grafanaPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"Banco do Grafana acessível\",()=>pm.expect(pm.response.json().database).to.equal(\"ok\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "3079bd0e-1bae-567a-8d63-7cd307dfc78f",
+          "name": "Prometheus pronto",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{prometheusUrl}}/-/ready",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "dc15e032-efdd-50b7-9fab-e63a5ce0e518",
+          "name": "Loki pronto",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{lokiUrl}}/ready",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "fc49f473-98f4-5860-b72f-e795328ac2ca",
+          "name": "Tempo pronto",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{tempoUrl}}/ready",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "14913e8c-a83d-5bfe-9743-cf87cd18ae2d",
+          "name": "Alertmanager status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{alertmanagerUrl}}/api/v2/status",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"Configuração carregada\",()=>pm.expect(pm.response.json()).to.have.property(\"config\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "c361a1f8-8c4c-5c88-a122-5bc4c28f6afe",
+          "name": "RabbitMQ overview",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{rabbitmqUrl}}/api/overview",
+            "description": "",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{rabbitmqUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{rabbitmqPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"Broker informa versão\",()=>pm.expect(pm.response.json()).to.have.property(\"rabbitmq_version\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02 Jornada correlacionada",
+      "description": "",
+      "item": [
+        {
+          "id": "8487c1b2-c96e-5dfb-8e2b-1cf189d03407",
+          "name": "Criar pagamento com trace W3C",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "traceparent",
+                "value": "00-{{traceId}}-0123456789abcdef-01"
+              }
+            ],
+            "url": "{{baseUrl}}/api/payments",
+            "description": "Cria somente dados fictícios. 201 confirma Payment; o comprovante é produzido depois. Não repetir POST para consultar o recibo.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentMethod\": \"BOLETO\",\n  \"amount\": 42.5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"traceId\",pm.variables.replaceIn(\"{{$randomUUID}}\").replace(/-/g,\"\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "const p=pm.response.json();",
+                  "pm.test(\"Recurso criado e estado inicial\",()=>{pm.expect(p.paymentId).to.match(/^[0-9a-f-]{36}$/i);pm.expect(p.status).to.equal(\"PENDING\");pm.expect(Number(p.amount)).to.equal(42.5);});",
+                  "pm.collectionVariables.set(\"observedPaymentId\",p.paymentId);",
+                  "pm.test(\"Location aponta para o pagamento\",()=>pm.expect(pm.response.headers.get(\"Location\")).to.equal(\"/api/payments/\"+p.paymentId));",
+                  "pm.test(\"Resposta não expõe dados de cartão\",()=>{const b=pm.response.text();pm.expect(b).not.to.include(\"4111111111111111\");pm.expect(b).not.to.include(\"\\\"cvv\\\"\");});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "f69be678-4980-5522-bdb4-78a2dc606be5",
+          "name": "Aguardar recibo da jornada",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/receipts/{{observedPaymentId}}",
+            "description": "204 significa ausência neste contrato. O Runner consulta novamente até 90 vezes; nunca recria o pagamento."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200, 204]));",
+                  "// Em Run/Runner/Newman, repete somente esta leitura; Send isolado não faz loop.",
+                  "let j; try { j=pm.response.json(); } catch (_) { j=null; }",
+                  "const ready=Boolean(j && j.paymentId===pm.variables.get(\"observedPaymentId\") && typeof j.receiptData===\"string\");",
+                  "const key='retry_'+pm.info.requestId;",
+                  "const tries=Number(pm.variables.get(key)||0);",
+                  "if (!ready && tries<90) {",
+                  "    pm.variables.set(key,tries+1);",
+                  "    pm.execution.setNextRequest(pm.info.requestId);",
+                  "    setTimeout(()=>{},1000);",
+                  "} else {",
+                  "    pm.variables.unset(key);",
+                  "    pm.test(\"Comprovante corresponde ao pagamento\",()=>pm.expect(ready).to.equal(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "03 Métricas e população",
+      "description": "Prometheus coleta a cada 10 s. A ausência inicial pode ser atraso de scrape; o Runner aguarda. max(outbox) evita contar a mesma tabela por réplica. p95 agrega buckets, não percentis.",
+      "item": [
+        {
+          "id": "fdc85435-9589-5179-ba2d-48ee1cef4c67",
+          "name": "Quatro réplicas coletadas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{prometheusUrl}}/api/v1/query?query=up{job=~\"payment-api|receipt-api\"}",
+              "host": [
+                "{{prometheusUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "query"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "up{job=~\"payment-api|receipt-api\"}"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "// Em Run/Runner/Newman, repete somente esta leitura; Send isolado não faz loop.",
+                  "let j; try { j=pm.response.json(); } catch (_) { j=null; }",
+                  "const ready=Boolean(j && j.status===\"success\" && j.data.result.filter(x=>x.value[1]===\"1\").length===4);",
+                  "const key='retry_'+pm.info.requestId;",
+                  "const tries=Number(pm.variables.get(key)||0);",
+                  "if (!ready && tries<90) {",
+                  "    pm.variables.set(key,tries+1);",
+                  "    pm.execution.setNextRequest(pm.info.requestId);",
+                  "    setTimeout(()=>{},1000);",
+                  "} else {",
+                  "    pm.variables.unset(key);",
+                  "    pm.test(\"Quatro réplicas coletadas possui séries válidas\",()=>pm.expect(ready).to.equal(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "f5d59753-7204-561f-8398-5494db42cf3b",
+          "name": "Dois PostgreSQL acessíveis",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{prometheusUrl}}/api/v1/query?query=pg_up",
+              "host": [
+                "{{prometheusUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "query"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "pg_up"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "// Em Run/Runner/Newman, repete somente esta leitura; Send isolado não faz loop.",
+                  "let j; try { j=pm.response.json(); } catch (_) { j=null; }",
+                  "const ready=Boolean(j && j.status===\"success\" && j.data.result.filter(x=>x.value[1]===\"1\").length===2);",
+                  "const key='retry_'+pm.info.requestId;",
+                  "const tries=Number(pm.variables.get(key)||0);",
+                  "if (!ready && tries<90) {",
+                  "    pm.variables.set(key,tries+1);",
+                  "    pm.execution.setNextRequest(pm.info.requestId);",
+                  "    setTimeout(()=>{},1000);",
+                  "} else {",
+                  "    pm.variables.unset(key);",
+                  "    pm.test(\"Dois PostgreSQL acessíveis possui séries válidas\",()=>pm.expect(ready).to.equal(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "cf8c864e-a9cf-5796-a6d8-c8c935fe9df1",
+          "name": "Broker coletado",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{prometheusUrl}}/api/v1/query?query=up{job=\"rabbitmq\"}",
+              "host": [
+                "{{prometheusUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "query"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "up{job=\"rabbitmq\"}"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "// Em Run/Runner/Newman, repete somente esta leitura; Send isolado não faz loop.",
+                  "let j; try { j=pm.response.json(); } catch (_) { j=null; }",
+                  "const ready=Boolean(j && j.status===\"success\" && j.data.result.length>0);",
+                  "const key='retry_'+pm.info.requestId;",
+                  "const tries=Number(pm.variables.get(key)||0);",
+                  "if (!ready && tries<90) {",
+                  "    pm.variables.set(key,tries+1);",
+                  "    pm.execution.setNextRequest(pm.info.requestId);",
+                  "    setTimeout(()=>{},1000);",
+                  "} else {",
+                  "    pm.variables.unset(key);",
+                  "    pm.test(\"Broker coletado possui séries válidas\",()=>pm.expect(ready).to.equal(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "303478f8-fa85-581e-8ac6-2678aa5b9006",
+          "name": "Histograma HTTP",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{prometheusUrl}}/api/v1/query?query=http_server_requests_seconds_bucket{job=\"payment-api\",uri=\"/api/payments\"}",
+              "host": [
+                "{{prometheusUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "query"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "http_server_requests_seconds_bucket{job=\"payment-api\",uri=\"/api/payments\"}"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "// Em Run/Runner/Newman, repete somente esta leitura; Send isolado não faz loop.",
+                  "let j; try { j=pm.response.json(); } catch (_) { j=null; }",
+                  "const ready=Boolean(j && j.status===\"success\" && j.data.result.length>0);",
+                  "const key='retry_'+pm.info.requestId;",
+                  "const tries=Number(pm.variables.get(key)||0);",
+                  "if (!ready && tries<90) {",
+                  "    pm.variables.set(key,tries+1);",
+                  "    pm.execution.setNextRequest(pm.info.requestId);",
+                  "    setTimeout(()=>{},1000);",
+                  "} else {",
+                  "    pm.variables.unset(key);",
+                  "    pm.test(\"Histograma HTTP possui séries válidas\",()=>pm.expect(ready).to.equal(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "555347d0-cd09-5626-8dcb-fc51781ad25a",
+          "name": "p95 agregado em milissegundos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{prometheusUrl}}/api/v1/query?query=histogram_quantile(0.95,sum(rate(http_server_requests_seconds_bucket{job=\"payment-api\",uri=~\"/api/.*\"}[5m])) by (le))*1000",
+              "host": [
+                "{{prometheusUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "query"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "histogram_quantile(0.95,sum(rate(http_server_requests_seconds_bucket{job=\"payment-api\",uri=~\"/api/.*\"}[5m])) by (le))*1000"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "// Em Run/Runner/Newman, repete somente esta leitura; Send isolado não faz loop.",
+                  "let j; try { j=pm.response.json(); } catch (_) { j=null; }",
+                  "const ready=Boolean(j && j.status===\"success\" && j.data.result.some(x=>Number.isFinite(Number(x.value[1]))));",
+                  "const key='retry_'+pm.info.requestId;",
+                  "const tries=Number(pm.variables.get(key)||0);",
+                  "if (!ready && tries<90) {",
+                  "    pm.variables.set(key,tries+1);",
+                  "    pm.execution.setNextRequest(pm.info.requestId);",
+                  "    setTimeout(()=>{},1000);",
+                  "} else {",
+                  "    pm.variables.unset(key);",
+                  "    pm.test(\"p95 agregado em milissegundos possui séries válidas\",()=>pm.expect(ready).to.equal(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "8c072821-938d-59b5-967e-8ef418c1352d",
+          "name": "Outbox compartilhado",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{prometheusUrl}}/api/v1/query?query=max(payment_outbox_pending)",
+              "host": [
+                "{{prometheusUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "query"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "max(payment_outbox_pending)"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "// Em Run/Runner/Newman, repete somente esta leitura; Send isolado não faz loop.",
+                  "let j; try { j=pm.response.json(); } catch (_) { j=null; }",
+                  "const ready=Boolean(j && j.status===\"success\" && j.data.result.length>0);",
+                  "const key='retry_'+pm.info.requestId;",
+                  "const tries=Number(pm.variables.get(key)||0);",
+                  "if (!ready && tries<90) {",
+                  "    pm.variables.set(key,tries+1);",
+                  "    pm.execution.setNextRequest(pm.info.requestId);",
+                  "    setTimeout(()=>{},1000);",
+                  "} else {",
+                  "    pm.variables.unset(key);",
+                  "    pm.test(\"Outbox compartilhado possui séries válidas\",()=>pm.expect(ready).to.equal(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "7a42a562-936b-5a92-9c97-7677a3360bdf",
+          "name": "Idade da pendência",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{prometheusUrl}}/api/v1/query?query=max(payment_outbox_oldest_pending_seconds)",
+              "host": [
+                "{{prometheusUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "query"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "max(payment_outbox_oldest_pending_seconds)"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "// Em Run/Runner/Newman, repete somente esta leitura; Send isolado não faz loop.",
+                  "let j; try { j=pm.response.json(); } catch (_) { j=null; }",
+                  "const ready=Boolean(j && j.status===\"success\" && j.data.result.length>0);",
+                  "const key='retry_'+pm.info.requestId;",
+                  "const tries=Number(pm.variables.get(key)||0);",
+                  "if (!ready && tries<90) {",
+                  "    pm.variables.set(key,tries+1);",
+                  "    pm.execution.setNextRequest(pm.info.requestId);",
+                  "    setTimeout(()=>{},1000);",
+                  "} else {",
+                  "    pm.variables.unset(key);",
+                  "    pm.test(\"Idade da pendência possui séries válidas\",()=>pm.expect(ready).to.equal(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "69429f18-6582-50e0-b957-d3bae3379354",
+          "name": "Pool Hikari",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{prometheusUrl}}/api/v1/query?query=hikaricp_connections_max{job=~\"payment-api|receipt-api\"}",
+              "host": [
+                "{{prometheusUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "query"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "hikaricp_connections_max{job=~\"payment-api|receipt-api\"}"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "// Em Run/Runner/Newman, repete somente esta leitura; Send isolado não faz loop.",
+                  "let j; try { j=pm.response.json(); } catch (_) { j=null; }",
+                  "const ready=Boolean(j && j.status===\"success\" && j.data.result.length>0);",
+                  "const key='retry_'+pm.info.requestId;",
+                  "const tries=Number(pm.variables.get(key)||0);",
+                  "if (!ready && tries<90) {",
+                  "    pm.variables.set(key,tries+1);",
+                  "    pm.execution.setNextRequest(pm.info.requestId);",
+                  "    setTimeout(()=>{},1000);",
+                  "} else {",
+                  "    pm.variables.unset(key);",
+                  "    pm.test(\"Pool Hikari possui séries válidas\",()=>pm.expect(ready).to.equal(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "fc692f16-96f8-51ab-beda-e7fc4a3e659c",
+          "name": "Heap JVM",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{prometheusUrl}}/api/v1/query?query=jvm_memory_used_bytes{area=\"heap\",job=\"payment-api\"}",
+              "host": [
+                "{{prometheusUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "query"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "jvm_memory_used_bytes{area=\"heap\",job=\"payment-api\"}"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "// Em Run/Runner/Newman, repete somente esta leitura; Send isolado não faz loop.",
+                  "let j; try { j=pm.response.json(); } catch (_) { j=null; }",
+                  "const ready=Boolean(j && j.status===\"success\" && j.data.result.length>0);",
+                  "const key='retry_'+pm.info.requestId;",
+                  "const tries=Number(pm.variables.get(key)||0);",
+                  "if (!ready && tries<90) {",
+                  "    pm.variables.set(key,tries+1);",
+                  "    pm.execution.setNextRequest(pm.info.requestId);",
+                  "    setTimeout(()=>{},1000);",
+                  "} else {",
+                  "    pm.variables.unset(key);",
+                  "    pm.test(\"Heap JVM possui séries válidas\",()=>pm.expect(ready).to.equal(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "01f0e3f2-3929-5f27-be3d-8d70491448c0",
+          "name": "Fila de comprovantes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{prometheusUrl}}/api/v1/query?query=rabbitmq_detailed_queue_messages{queue=\"payment.receipt.queue\"}",
+              "host": [
+                "{{prometheusUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "query"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "rabbitmq_detailed_queue_messages{queue=\"payment.receipt.queue\"}"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "// Em Run/Runner/Newman, repete somente esta leitura; Send isolado não faz loop.",
+                  "let j; try { j=pm.response.json(); } catch (_) { j=null; }",
+                  "const ready=Boolean(j && j.status===\"success\" && j.data.result.length>0);",
+                  "const key='retry_'+pm.info.requestId;",
+                  "const tries=Number(pm.variables.get(key)||0);",
+                  "if (!ready && tries<90) {",
+                  "    pm.variables.set(key,tries+1);",
+                  "    pm.execution.setNextRequest(pm.info.requestId);",
+                  "    setTimeout(()=>{},1000);",
+                  "} else {",
+                  "    pm.variables.unset(key);",
+                  "    pm.test(\"Fila de comprovantes possui séries válidas\",()=>pm.expect(ready).to.equal(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "04 Logs OTLP",
+      "description": "",
+      "item": [
+        {
+          "id": "c6384bce-d736-5f2e-9d9c-3ff0cb7308c7",
+          "name": "Logs correlacionados payment-api",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{lokiUrl}}/loki/api/v1/query_range?query={service_name=\"payment-api\"} | trace_id=\"{{traceId}}\"&since=15m&limit=100",
+              "host": [
+                "{{lokiUrl}}"
+              ],
+              "path": [
+                "loki",
+                "api",
+                "v1",
+                "query_range"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "{service_name=\"payment-api\"} | trace_id=\"{{traceId}}\""
+                },
+                {
+                  "key": "since",
+                  "value": "15m"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                }
+              ]
+            },
+            "description": "trace_id é metadata estruturada do OTLP. Não é label indexada. A consulta deve retornar registros da mesma jornada criada na pasta anterior."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "// Em Run/Runner/Newman, repete somente esta leitura; Send isolado não faz loop.",
+                  "let j; try { j=pm.response.json(); } catch (_) { j=null; }",
+                  "const ready=Boolean(j && j.status===\"success\" && j.data.result.some(s=>s.values.length>0));",
+                  "const key='retry_'+pm.info.requestId;",
+                  "const tries=Number(pm.variables.get(key)||0);",
+                  "if (!ready && tries<90) {",
+                  "    pm.variables.set(key,tries+1);",
+                  "    pm.execution.setNextRequest(pm.info.requestId);",
+                  "    setTimeout(()=>{},1000);",
+                  "} else {",
+                  "    pm.variables.unset(key);",
+                  "    pm.test(\"Logs desta jornada em payment-api\",()=>pm.expect(ready).to.equal(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "1aa15033-cb3f-5b6e-bd0b-e0887b02818d",
+          "name": "Logs correlacionados receipt-api",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{lokiUrl}}/loki/api/v1/query_range?query={service_name=\"receipt-api\"} | trace_id=\"{{traceId}}\"&since=15m&limit=100",
+              "host": [
+                "{{lokiUrl}}"
+              ],
+              "path": [
+                "loki",
+                "api",
+                "v1",
+                "query_range"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "{service_name=\"receipt-api\"} | trace_id=\"{{traceId}}\""
+                },
+                {
+                  "key": "since",
+                  "value": "15m"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                }
+              ]
+            },
+            "description": "trace_id é metadata estruturada do OTLP. Não é label indexada. A consulta deve retornar registros da mesma jornada criada na pasta anterior."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "// Em Run/Runner/Newman, repete somente esta leitura; Send isolado não faz loop.",
+                  "let j; try { j=pm.response.json(); } catch (_) { j=null; }",
+                  "const ready=Boolean(j && j.status===\"success\" && j.data.result.some(s=>s.values.length>0));",
+                  "const key='retry_'+pm.info.requestId;",
+                  "const tries=Number(pm.variables.get(key)||0);",
+                  "if (!ready && tries<90) {",
+                  "    pm.variables.set(key,tries+1);",
+                  "    pm.execution.setNextRequest(pm.info.requestId);",
+                  "    setTimeout(()=>{},1000);",
+                  "} else {",
+                  "    pm.variables.unset(key);",
+                  "    pm.test(\"Logs desta jornada em receipt-api\",()=>pm.expect(ready).to.equal(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "cafe41bd-4c5c-5a87-80bc-ed9ebc3ef9c5",
+          "name": "Consulta de erros Loki",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{lokiUrl}}/loki/api/v1/query_range?query={service_name=\"payment-api\"} | severity_text=\"ERROR\"&since=15m&limit=100",
+              "host": [
+                "{{lokiUrl}}"
+              ],
+              "path": [
+                "loki",
+                "api",
+                "v1",
+                "query_range"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "{service_name=\"payment-api\"} | severity_text=\"ERROR\""
+                },
+                {
+                  "key": "since",
+                  "value": "15m"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                }
+              ]
+            },
+            "description": "Zero logs de erro pode ser saudável. Este teste comprova a consulta; a correlação de dados é validada nas duas leituras anteriores."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"Consulta LogQL aceita, mesmo sem erros\",()=>pm.expect(pm.response.json().status).to.equal(\"success\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "05 Traces entre serviços",
+      "description": "",
+      "item": [
+        {
+          "id": "246c35d0-db6d-5b30-bff9-3c2f9bb814ab",
+          "name": "Trace completo HTTP AMQP Receipt",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{tempoUrl}}/api/traces/{{traceId}}",
+            "description": "O traceparent enviado no POST permite localizar a jornada sem copiar IDs de outras operações. O relay restaura o contexto salvo no outbox."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200, 404]));",
+                  "// Em Run/Runner/Newman, repete somente esta leitura; Send isolado não faz loop.",
+                  "let j; try { j=pm.response.json(); } catch (_) { j=null; }",
+                  "const ready=Boolean(j && (j.batches||j.resourceSpans||[]).length>0 && ['payment-api','receipt-api'].every(service=>(j.batches||j.resourceSpans||[]).some(b=>(b.resource.attributes||[]).some(a=>a.key==='service.name' && a.value.stringValue===service))));",
+                  "const key='retry_'+pm.info.requestId;",
+                  "const tries=Number(pm.variables.get(key)||0);",
+                  "if (!ready && tries<90) {",
+                  "    pm.variables.set(key,tries+1);",
+                  "    pm.execution.setNextRequest(pm.info.requestId);",
+                  "    setTimeout(()=>{},1000);",
+                  "} else {",
+                  "    pm.variables.unset(key);",
+                  "    pm.test(\"Mesmo trace contém Payment e Receipt\",()=>pm.expect(ready).to.equal(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "ba6a3fb9-e91d-556d-938f-1d7711f94e8e",
+          "name": "Busca TraceQL de Payment",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{tempoUrl}}/api/search?q={ resource.service.name = \"payment-api\" }&limit=20",
+              "host": [
+                "{{tempoUrl}}"
+              ],
+              "path": [
+                "api",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "{ resource.service.name = \"payment-api\" }"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "// Em Run/Runner/Newman, repete somente esta leitura; Send isolado não faz loop.",
+                  "let j; try { j=pm.response.json(); } catch (_) { j=null; }",
+                  "const ready=Boolean(j && Array.isArray(j.traces) && j.traces.length>0);",
+                  "const key='retry_'+pm.info.requestId;",
+                  "const tries=Number(pm.variables.get(key)||0);",
+                  "if (!ready && tries<90) {",
+                  "    pm.variables.set(key,tries+1);",
+                  "    pm.execution.setNextRequest(pm.info.requestId);",
+                  "    setTimeout(()=>{},1000);",
+                  "} else {",
+                  "    pm.variables.unset(key);",
+                  "    pm.test(\"Busca TraceQL devolve traces\",()=>pm.expect(ready).to.equal(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "06 Grafana conectado aos backends",
+      "description": "Não basta cadastrar o datasource: as últimas requisições atravessam o Grafana e leem os dados reais dos backends.",
+      "item": [
+        {
+          "id": "828dc59f-bb5f-5023-9df6-7254a2d78a93",
+          "name": "Datasource prometheus",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{grafanaUrl}}/api/datasources/uid/prometheus",
+            "description": "",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{grafanaUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{grafanaPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"UID provisionado\",()=>pm.expect(pm.response.json().uid).to.equal(\"prometheus\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "17a0041d-5f71-5fc0-82a0-a96229b9a17b",
+          "name": "Datasource loki",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{grafanaUrl}}/api/datasources/uid/loki",
+            "description": "",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{grafanaUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{grafanaPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"UID provisionado\",()=>pm.expect(pm.response.json().uid).to.equal(\"loki\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "d62b5ac4-af15-5b62-b2c4-e7dc0f794411",
+          "name": "Datasource tempo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{grafanaUrl}}/api/datasources/uid/tempo",
+            "description": "",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{grafanaUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{grafanaPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"UID provisionado\",()=>pm.expect(pm.response.json().uid).to.equal(\"tempo\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "e90224bd-6b37-57d8-a555-356e80579c31",
+          "name": "Datasource alertmanager",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{grafanaUrl}}/api/datasources/uid/alertmanager",
+            "description": "",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{grafanaUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{grafanaPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"UID provisionado\",()=>pm.expect(pm.response.json().uid).to.equal(\"alertmanager\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "468240e3-eaec-502d-b707-c4a139095714",
+          "name": "Dashboard solid-observability-main",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{grafanaUrl}}/api/dashboards/uid/solid-observability-main",
+            "description": "",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{grafanaUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{grafanaPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"Dashboard provisionado\",()=>pm.expect(pm.response.json().dashboard.uid).to.equal(\"solid-observability-main\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "1201996f-0858-5ce5-9418-22c630aaf58d",
+          "name": "Dashboard solid-logs-loki",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{grafanaUrl}}/api/dashboards/uid/solid-logs-loki",
+            "description": "",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{grafanaUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{grafanaPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"Dashboard provisionado\",()=>pm.expect(pm.response.json().dashboard.uid).to.equal(\"solid-logs-loki\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "da42ce1f-59b5-5bed-83a1-3c83c88f2543",
+          "name": "Dashboard solid-explore-examples",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{grafanaUrl}}/api/dashboards/uid/solid-explore-examples",
+            "description": "",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{grafanaUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{grafanaPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"Dashboard provisionado\",()=>pm.expect(pm.response.json().dashboard.uid).to.equal(\"solid-explore-examples\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "2cde51d1-431a-5286-8dcd-b499e41e1ea6",
+          "name": "Grafana consulta Prometheus",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{grafanaUrl}}/api/ds/query",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"from\": \"now-15m\",\n  \"to\": \"now\",\n  \"queries\": [\n    {\n      \"refId\": \"A\",\n      \"expr\": \"up{job=~\\\"payment-api|receipt-api\\\"}\",\n      \"instant\": true,\n      \"format\": \"table\",\n      \"datasource\": {\n        \"type\": \"prometheus\",\n        \"uid\": \"prometheus\"\n      }\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{grafanaUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{grafanaPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "const r=pm.response.json().results.A;pm.test(\"Backend Grafana consulta séries\",()=>{pm.expect(Boolean(r.error)).to.equal(false);pm.expect(r.frames.length).to.be.greaterThan(0);});"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "a2bed4da-8460-519f-aab2-9561d60edfde",
+          "name": "Grafana acessa os logs correlacionados",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{grafanaUrl}}/api/datasources/proxy/uid/loki/loki/api/v1/query_range?query={service_name=\"payment-api\"} | trace_id=\"{{traceId}}\"&since=15m",
+              "host": [
+                "{{grafanaUrl}}"
+              ],
+              "path": [
+                "api",
+                "datasources",
+                "proxy",
+                "uid",
+                "loki",
+                "loki",
+                "api",
+                "v1",
+                "query_range"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "{service_name=\"payment-api\"} | trace_id=\"{{traceId}}\""
+                },
+                {
+                  "key": "since",
+                  "value": "15m"
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{grafanaUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{grafanaPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "// Em Run/Runner/Newman, repete somente esta leitura; Send isolado não faz loop.",
+                  "let j; try { j=pm.response.json(); } catch (_) { j=null; }",
+                  "const ready=Boolean(j && j.status===\"success\" && j.data.result.length>0);",
+                  "const key='retry_'+pm.info.requestId;",
+                  "const tries=Number(pm.variables.get(key)||0);",
+                  "if (!ready && tries<90) {",
+                  "    pm.variables.set(key,tries+1);",
+                  "    pm.execution.setNextRequest(pm.info.requestId);",
+                  "    setTimeout(()=>{},1000);",
+                  "} else {",
+                  "    pm.variables.unset(key);",
+                  "    pm.test(\"Proxy Grafana-Loki retorna esta jornada\",()=>pm.expect(ready).to.equal(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "7a07b139-d8eb-5d34-bff6-f4e4f5fc1c02",
+          "name": "Grafana acessa o trace correlacionado",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{grafanaUrl}}/api/datasources/proxy/uid/tempo/api/traces/{{traceId}}",
+            "description": "",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{grafanaUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{grafanaPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200, 404]));",
+                  "// Em Run/Runner/Newman, repete somente esta leitura; Send isolado não faz loop.",
+                  "let j; try { j=pm.response.json(); } catch (_) { j=null; }",
+                  "const ready=Boolean(j && (j.batches||j.resourceSpans||[]).length>0 && ['payment-api','receipt-api'].every(service=>(j.batches||j.resourceSpans||[]).some(b=>(b.resource.attributes||[]).some(a=>a.key==='service.name' && a.value.stringValue===service))));",
+                  "const key='retry_'+pm.info.requestId;",
+                  "const tries=Number(pm.variables.get(key)||0);",
+                  "if (!ready && tries<90) {",
+                  "    pm.variables.set(key,tries+1);",
+                  "    pm.execution.setNextRequest(pm.info.requestId);",
+                  "    setTimeout(()=>{},1000);",
+                  "} else {",
+                  "    pm.variables.unset(key);",
+                  "    pm.test(\"Proxy Grafana-Tempo retorna ambas as APIs\",()=>pm.expect(ready).to.equal(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "07 Regras alertas e fila",
+      "description": "",
+      "item": [
+        {
+          "id": "06acfce6-c694-5a4b-a96b-dd80f0e393d0",
+          "name": "Regras realmente carregadas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{prometheusUrl}}/api/v1/rules",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"19 regras de alerta carregadas\",()=>pm.expect(pm.response.json().data.groups.flatMap(g=>g.rules).filter(r=>r.type===\"alerting\").length).to.equal(19));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "a695983f-4dab-51f4-9fef-b9e6619571ce",
+          "name": "Alertas ativos no Prometheus",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{prometheusUrl}}/api/v1/alerts",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"API de alertas responde\",()=>pm.expect(pm.response.json().data.alerts).to.be.an(\"array\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "1ff07b4b-762e-52eb-ac19-ddf07ea288de",
+          "name": "Alertas ativos no Alertmanager",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{alertmanagerUrl}}/api/v2/alerts",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"Lista de alertas disponível\",()=>pm.expect(pm.response.json()).to.be.an(\"array\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "id": "16121eed-58e8-5cd3-9299-49d0f9a3a62f",
+          "name": "Fila tem consumidores",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{rabbitmqUrl}}/api/queues/%2F/payment.receipt.queue",
+            "description": "",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{rabbitmqUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{rabbitmqPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "// Em Run/Runner/Newman, repete somente esta leitura; Send isolado não faz loop.",
+                  "let j; try { j=pm.response.json(); } catch (_) { j=null; }",
+                  "const ready=Boolean(j && j.consumers===2);",
+                  "const key='retry_'+pm.info.requestId;",
+                  "const tries=Number(pm.variables.get(key)||0);",
+                  "if (!ready && tries<90) {",
+                  "    pm.variables.set(key,tries+1);",
+                  "    pm.execution.setNextRequest(pm.info.requestId);",
+                  "    setTimeout(()=>{},1000);",
+                  "} else {",
+                  "    pm.variables.unset(key);",
+                  "    pm.test(\"Duas réplicas Receipt consomem a fila\",()=>pm.expect(ready).to.equal(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": []
+}

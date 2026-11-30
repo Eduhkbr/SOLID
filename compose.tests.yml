@@ -1,5 +1,24 @@
 # Overlay usado somente pela suíte: runner Maven sem socket Docker e sem portas no host.
 services:
+  # Newman executa os mesmos JSON importados no Postman. Só entra no perfil de testes.
+  # Acesso às redes do laboratório, sem Docker socket nem portas no host.
+  postman-tests:
+    image: aula-newman:local
+    build: ./postman/runner
+    profiles: [tests]
+    # No Linux, o verificador usa o UID do dono da pasta de relatórios.
+    user: "${POSTMAN_UID:-1000}:${POSTMAN_GID:-1000}"
+    read_only: true
+    tmpfs: ["/tmp:size=32m,mode=1777"]
+    cap_drop: [ALL]
+    volumes:
+      - ./postman:/etc/newman:ro
+      - ./.validation/${POSTMAN_PROJECT:-aula-verify-local}/private:/state
+    networks: [frontend, monitoring]
+    mem_limit: 384m
+    cpus: 1.0
+    pids_limit: 128
+    security_opt: [no-new-privileges:true]
   payment-tests:
     image: maven:3.9.11-eclipse-temurin-25@sha256:407c4423cec0cf2981055bc2c6c0dc211d9605b6669279b95997f2d1c7e91e2c
     profiles: [tests]

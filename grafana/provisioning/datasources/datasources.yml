@@ -1,6 +1,9 @@
 apiVersion: 1
 
 datasources:
+  # O UID é a identidade usada por dashboards e ligações entre ferramentas.
+  # access=proxy faz o backend do Grafana acessar o serviço na rede Docker;
+  # o navegador do aluno não precisa resolver o nome interno "prometheus".
   - name: Prometheus
     type: prometheus
     access: proxy
@@ -25,6 +28,8 @@ datasources:
     jsonData:
       maxLines: 1000
       derivedFields:
+        # O trace_id vem como metadata estruturada do OTLP. O link usa seu
+        # valor para abrir o Tempo; não tenta extrair JSON do texto do log.
         - datasourceUid: tempo
           matcherType: label
           matcherRegex: trace_id
@@ -39,6 +44,8 @@ datasources:
     editable: true
     jsonData:
       tracesToLogsV2:
+        # $$ preserva o $ durante a interpolação de ambiente do Grafana.
+        # Na visualização, o serviço e o trace ID vêm do span selecionado.
         datasourceUid: loki
         spanStartTimeShift: "-2s"
         spanEndTimeShift: "2s"
@@ -55,6 +62,8 @@ datasources:
           - name: Error Rate
             query: 'sum(rate(http_server_requests_seconds_count{job="$${__span.tags.service.name}",status=~"5.."}[5m]))'
       serviceMap:
+        # As arestas vêm do metrics-generator do Tempo via remote_write.
+        # Habilitar este link sem gerar/coletar as séries deixaria o mapa vazio.
         datasourceUid: prometheus
       nodeGraph:
         enabled: true

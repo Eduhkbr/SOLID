@@ -37,6 +37,9 @@ public class PaymentEventOutboxAdapter implements PaymentEventPublisherPort {
         PaymentProcessedEventDTO event = new PaymentProcessedEventDTO(payment, eventId, aggregateVersion);
         try {
             String payload = objectMapper.writeValueAsString(event);
+            // O relay roda em outra thread e pode executar depois de reiniciar a API.
+            // Guardamos o contexto W3C junto do evento para retomar a mesma jornada.
+            // eventId deduplica a mensagem; traceId correlaciona sinais: são identidades distintas.
             Map<String, String> traceContext = new HashMap<>();
             W3CTraceContextPropagator.getInstance().inject(Context.current(), traceContext, TRACE_CONTEXT_SETTER);
             String serializedTraceContext = objectMapper.writeValueAsString(traceContext);

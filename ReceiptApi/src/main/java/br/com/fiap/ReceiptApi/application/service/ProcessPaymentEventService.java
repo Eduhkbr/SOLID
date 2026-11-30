@@ -11,6 +11,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
 
+/**
+ * Deduplicação e efeito pertencem à mesma transação PostgreSQL. Se gerar o
+ * comprovante falhar, a marca de processamento também volta atrás: o retry pode agir.
+ * O lock por pagamento coordena eventos concorrentes entre as duas réplicas.
+ */
 @Service
 public class ProcessPaymentEventService implements ProcessPaymentEventUseCase {
 
@@ -28,6 +33,8 @@ public class ProcessPaymentEventService implements ProcessPaymentEventUseCase {
     @Transactional
     public void process(UUID eventId, long aggregateVersion, PaymentVO payment) {
         processedEventRepository.lockPayment(payment.id());
+        // eventId identifica a entrega lógica; aggregateVersion ordena estados
+        // do mesmo pagamento. Uma mensagem antiga não pode desfazer um estorno.
         long latest = processedEventRepository.latestVersion(payment.id());
         if (!processedEventRepository.registerIfAbsent(eventId, payment.id(), aggregateVersion)) {
             logger.info("Evento {} já foi aplicado; reentrega ignorada.", eventId);

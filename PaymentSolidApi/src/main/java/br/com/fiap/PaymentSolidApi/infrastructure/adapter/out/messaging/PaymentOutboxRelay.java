@@ -29,6 +29,11 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.Map;
 
+/**
+ * Publicação posterior ao commit do pagamento. A entrega pode se repetir:
+ * se o broker aceitou e a API caiu antes de marcar PUBLISHED_AT, haverá reenvio.
+ * O consumidor precisa reconhecer eventId e proteger seu efeito no próprio banco.
+ */
 @Component
 @ConditionalOnProperty(name = "app.outbox.enabled", havingValue = "true", matchIfMissing = true)
 public class PaymentOutboxRelay {
@@ -86,6 +91,8 @@ public class PaymentOutboxRelay {
 
     @Scheduled(fixedDelayString = "${app.outbox.poll-interval:1000}")
     public synchronized void publishBatch() {
+        // synchronized coordena chamadas só nesta JVM. A coordenação entre réplicas
+        // vem da reserva transacional no PostgreSQL, não deste modificador Java.
         for (OutboxMessage message : outbox.claimBatch(1)) {
             try {
                 publish(message);
@@ -108,6 +115,8 @@ public class PaymentOutboxRelay {
                 .setMessageId(event.eventId().toString())
                 .setDeliveryMode(MessageDeliveryMode.PERSISTENT)
                 .build();
+        // O agente OpenTelemetry instrumenta o envio e a entrega AMQP. Restaurar
+        // o pai antes do send mantém a ligação HTTP -> outbox -> RabbitMQ -> Receipt.
         Context parentContext = extractTraceContext(event.traceContext());
         try (Scope ignored = parentContext.makeCurrent()) {
             rabbitTemplate.send(exchange, routingKey, message, correlation);
@@ -115,6 +124,8 @@ public class PaymentOutboxRelay {
 
         CorrelationData.Confirm confirm = correlation.getFuture()
                 .get(confirmTimeoutMillis, TimeUnit.MILLISECONDS);
+        // Confirm é a resposta do broker à publicação; não confirma recibo gerado.
+        // Um ACK pode coexistir com retorno sem rota: verificamos as duas condições.
         if (!confirm.ack()) {
             throw new IllegalStateException("RabbitMQ rejeitou a publicação: " + confirm.reason());
         }
@@ -138,6 +149,8 @@ public class PaymentOutboxRelay {
     }
 
     private Duration retryDelay(int attempt) {
+        // Backoff espaça novas tentativas; jitter evita réplicas repetindo em sincronia.
+        // A intenção permanece no banco e a idade do outbox revela o atraso ao operador.
         long exponential = Math.min(300_000L, 1_000L << Math.min(attempt, 8));
         long jittered = (long) (exponential * ThreadLocalRandom.current().nextDouble(0.75, 1.25));
         return Duration.ofMillis(jittered);

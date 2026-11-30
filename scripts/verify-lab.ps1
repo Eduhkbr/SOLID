@@ -60,8 +60,12 @@ try {
     Invoke-Docker ($base + @('up','-d','--no-build','--wait','--wait-timeout','360'))
     & $Python (Join-Path $PSScriptRoot 'verify_lab.py') --project $Project --env-file $envFile --evidence-dir $evidence
     if ($LASTEXITCODE -ne 0) { throw 'Regressão funcional reprovada; consulte runtime.json.' }
+    & $Python (Join-Path $PSScriptRoot 'verify_postman.py') --project $Project --env-file $envFile --evidence-dir $evidence
+    if ($LASTEXITCODE -ne 0) { throw 'Collections reprovadas; consulte newman.json.' }
     & $Python (Join-Path $PSScriptRoot 'verify_observability.py') --project $Project --env-file $envFile --evidence-dir $evidence
     if ($LASTEXITCODE -ne 0) { throw 'Observabilidade reprovada; consulte observability.json.' }
+    & $Python (Join-Path $PSScriptRoot 'verify_presentation.py') --project $Project --env-file $envFile --evidence-dir $evidence
+    if ($LASTEXITCODE -ne 0) { throw 'Demonstração de painéis reprovada; consulte presentation.json.' }
 } finally {
     if (-not $KeepResources) {
         # O nome exclusivo identifica exatamente os volumes descartáveis desta suíte.

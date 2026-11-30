@@ -17,6 +17,8 @@ otelcol.processor.memory_limiter "telemetry" {
   }
 }
 otelcol.processor.batch "telemetry" {
+  // Agrupa envios pequenos. Este buffer em memória não é uma fila durável:
+  // não substitui o outbox do negócio e pode perder telemetria após uma queda.
   timeout = "1s"
   send_batch_size = 256
   send_batch_max_size = 512
