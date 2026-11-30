@@ -112,6 +112,20 @@ try:
     loki=api('/api/datasources/uid/loki')
     fields=loki['jsonData']['derivedFields']
     assert any(f.get('matcherType')=='label' and f.get('matcherRegex')=='trace_id' and f.get('datasourceUid')=='tempo' for f in fields)
+    # Prova de ausência exige antes comprovar ingestão do pagamento de cartão.
+    # Os valores abaixo são os dados fictícios da própria collection, nunca segredos do usuário.
+    raw=json.loads((args.evidence_dir/'private/newman-01.json').read_text(encoding='utf8'))
+    card=next(e for e in raw['run']['executions'] if e['item']['name']=='Criar CREDIT_CARD')
+    card_id=json.loads(bytes(card['response']['stream']['data']))['paymentId']
+    def logs_for(expression):
+        return api('/api/datasources/proxy/uid/loki/loki/api/v1/query_range?'+urllib.parse.urlencode(dict(query=expression,since='1h',limit=100)))['data']['result']
+    record('Logs do pagamento fictício de cartão chegaram',lambda:wait(lambda:{'streams':len(data)} if (data:=logs_for('{service_name="payment-api"} |= "'+card_id+'"')) else None))
+    def no_card_data():
+        for expression in ('{service_name=~"payment-api|receipt-api"} |= "4111111111111111"',
+                           '{service_name=~"payment-api|receipt-api"} |~ "(?i)cvv.{0,5}123"'):
+            assert not logs_for(expression),'Dado fictício de cartão apareceu nos logs'
+        return {'matchingStreams':0,'window':'1h','scope':'dados fictícios da collection'}
+    record('PAN e CVV fictícios não aparecem nos logs',no_card_data)
     record('Service graph gerado pelo Tempo',lambda:wait(lambda:query({'refId':'A','expr':'traces_service_graph_request_total'},{'uid':'prometheus','type':'prometheus'},True)))
     compose=['docker','compose','--env-file',str(args.env_file.resolve()),'-p',args.project,'-f',str(repo/'docker-compose.yml')]
     def queues():
