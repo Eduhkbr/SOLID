@@ -26,19 +26,18 @@ Documentação das ferramentas usadas no laboratório e referências de arquitet
 - [RabbitMQ confirmação do consumidor](https://www.rabbitmq.com/tutorials/tutorial-two-java)
 - [RabbitMQ confirmações de entrega](https://www.rabbitmq.com/docs/confirms)
 
-## Links do material original
+## Catálogo e documentação complementar
 
-- [https://sonarcloud.io](https://sonarcloud.io)
-- [https://sonarcloud.io/documentation](https://sonarcloud.io/documentation)
-- [https://docs.sonarqube.org/latest/analysis/scan/sonarscanner-for-maven/](https://docs.sonarqube.org/latest/analysis/scan/sonarscanner-for-maven/)
-- [https://prometheus.io/docs/](https://prometheus.io/docs/)
-- [https://prometheus.io/docs/alerting/latest/alertmanager/](https://prometheus.io/docs/alerting/latest/alertmanager/)
-- [https://docs.spring.io/spring-boot/docs/current/actuator-api/htmlsingle/](https://docs.spring.io/spring-boot/docs/current/actuator-api/htmlsingle/)
-- [https://micrometer.io/docs](https://micrometer.io/docs)
-- [https://grafana.com/grafana/dashboards/9628](https://grafana.com/grafana/dashboards/9628)
-- [https://grafana.com/grafana/dashboards/10991](https://grafana.com/grafana/dashboards/10991)
-- [https://grafana.com/grafana/dashboards/10280](https://grafana.com/grafana/dashboards/10280)
-- [https://grafana.com/grafana/dashboards](https://grafana.com/grafana/dashboards)
+- [SonarQube Cloud — acesso](https://sonarcloud.io)
+- [Documentação SonarCloud — endereço legado](https://sonarcloud.io/documentation)
+- [SonarScanner Maven — endereço legado](https://docs.sonarqube.org/latest/analysis/scan/sonarscanner-for-maven/)
+- [Documentação Prometheus](https://prometheus.io/docs/)
+- [Alertmanager](https://prometheus.io/docs/alerting/latest/alertmanager/)
+- [Spring Boot — referência da API Actuator](https://docs.spring.io/spring-boot/docs/current/actuator-api/htmlsingle/)
+- [Dashboard 9628 — PostgreSQL Database](https://grafana.com/grafana/dashboards/9628)
+- [Dashboard 10991 — RabbitMQ-Overview](https://grafana.com/grafana/dashboards/10991)
+- [Dashboard 10280 — Spring Boot 2.1 Statistics](https://grafana.com/grafana/dashboards/10280)
+- [Catálogo de dashboards Grafana](https://grafana.com/grafana/dashboards)
 
 ## Consultas e configuração
 
@@ -48,4 +47,4 @@ Documentação das ferramentas usadas no laboratório e referências de arquitet
 - [Correlacionar traces e logs](https://grafana.com/docs/grafana/latest/datasources/tempo/configure-tempo-data-source/configure-trace-to-logs/)
 - [SonarScanner Maven — documentação atual](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/scanners/sonarscanner-for-maven/)
 
-O dashboard 10280 foi criado para Spring Boot 2.1; requer adaptação de métricas e variáveis para o projeto atual. O [manual Grafana](03-manual-basico-grafana-dashboards.md) descreve a importação e diferencia esses templates dos painéis provisionados. Os antigos endereços SonarCloud/SonarQube acima foram mantidos como referência histórica; use a documentação atual para configuração.
+O dashboard 10280 foi criado para Spring Boot 2.1; requer adaptação de métricas e variáveis para Spring Boot 4.1. O [manual Grafana](03-manual-basico-grafana-dashboards.md) descreve a importação e os requisitos desses templates. Para configurar análise estática, use a documentação atual do SonarScanner e o [capítulo de integração](00-sonarcloud.md).
