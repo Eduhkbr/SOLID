@@ -47,7 +47,7 @@ Pagamento e evento são gravados na mesma transação. O relay exige confirm e a
 
 ## Réplicas e falhas
 
-Para usar o Postman, importe as três collections e o environment de [`postman/`](postman/README.md). Há testes de contratos, uma jornada correlacionada nas ferramentas e pastas de falhas com comandos Docker completos. O [roteiro de apresentação do código](docs/roteiro-codigo-professor.md) liga cada arquivo, mecanismo e experimento à evidência exigida.
+Para usar o Postman, importe as três collections e o environment de [`postman/`](postman/README.md). Há testes de contratos, uma jornada correlacionada nas ferramentas e pastas de falhas com comandos Docker completos.
 
 ```powershell
 1..6 | ForEach-Object { curl.exe -s http://localhost:18080/api/payments/host }
@@ -60,7 +60,7 @@ docker compose start receipt-api
 docker compose exec rabbitmq rabbitmqctl list_queues name messages_ready messages_unacknowledged consumers
 ```
 
-Faça uma experiência de cada vez e crie um pagamento durante a parada, guardando paymentId. Broker parado mantém o evento no outbox; consumidor parado pode manter mensagens na fila. Consulte o mesmo recibo após recuperar. Veja a [atividade do aluno](docs/atividade-aluno.md); o [gabarito do professor](docs/gabarito-professor.md) é separado.
+Faça uma experiência de cada vez e crie um pagamento durante a parada, guardando paymentId. Broker parado mantém o evento no outbox; consumidor parado pode manter mensagens na fila. Consulte o mesmo recibo após recuperar. Veja a [atividade do aluno](docs/atividade-aluno.md).
 
 O Nginx usa DNS dinâmico e detecção passiva. Uma mudança pode causar erro transitório até a atualização do DNS/detecção; não há garantia de zero erro durante substituição de processos. GET pode seguir a outra réplica; não forçamos retry de POST já enviado. Duas réplicas neste host não protegem contra falha do host. Nginx, cada banco e RabbitMQ continuam sendo instâncias únicas.
 

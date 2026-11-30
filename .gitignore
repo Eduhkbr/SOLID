@@ -30,3 +30,8 @@ replay_pid*
 **/target/
 .validation/
 __pycache__/
+
+# Materiais reservados ao professor ficam somente no acervo local.
+**/*professor*.md
+**/gabarito*.md
+/professor/
