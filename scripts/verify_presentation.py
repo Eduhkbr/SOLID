@@ -76,6 +76,11 @@ try:
             expected={x['id']:x for x in local['panels']}
             if {x.get('id') for x in data['panels']}!=set(expected):return None
             for panel in data['panels']:
+                source_panel=expected[panel['id']]
+                if panel['title']!=source_panel['title']:return None
+                for key in ('unit','color'):
+                    value=source_panel.get('fieldConfig',{}).get('defaults',{}).get(key)
+                    if value is not None and panel.get('fieldConfig',{}).get('defaults',{}).get(key)!=value:return None
                 actual=[(t.get('refId'),t.get('expr')) for t in panel.get('targets',[])]
                 wanted=[(t.get('refId'),t.get('expr')) for t in expected[panel['id']].get('targets',[])]
                 if actual!=wanted:return None
@@ -126,7 +131,7 @@ try:
             assert not logs_for(expression),'Dado fictício de cartão apareceu nos logs'
         return {'matchingStreams':0,'window':'1h','scope':'dados fictícios da collection'}
     record('PAN e CVV fictícios não aparecem nos logs',no_card_data)
-    record('Service graph gerado pelo Tempo',lambda:wait(lambda:query({'refId':'A','expr':'traces_service_graph_request_total'},{'uid':'prometheus','type':'prometheus'},True)))
+    record('Service graph gerado pelo Tempo',lambda:wait(lambda:query({'refId':'A','expr':'traces_service_graph_request_total > 0'},{'uid':'prometheus','type':'prometheus'},True)))
     compose=['docker','compose','--env-file',str(args.env_file.resolve()),'-p',args.project,'-f',str(repo/'docker-compose.yml')]
     def queues():
         r=subprocess.run(compose+['exec','-T','rabbitmq','rabbitmqctl','list_queues','name','messages_ready','messages_unacknowledged','consumers'],capture_output=True,text=True,timeout=40)

@@ -131,7 +131,20 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "s"
+          "unit": "s",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
         }
       },
       "datasource": {
@@ -166,10 +179,15 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "id": 4
+      "id": 4,
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        }
+      }
     },
     {
-      "title": "HTTP Error Rate 5xx",
+      "title": "HTTP 5xx (erros/s)",
       "type": "timeseries",
       "gridPos": {
         "h": 8,
@@ -193,7 +211,12 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "id": 5
+      "id": 5,
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix:erros/s"
+        }
+      }
     },
     {
       "title": "Latencia P95 (ms)",
@@ -381,7 +404,10 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "id": 10
+      "id": 10,
+      "fieldConfig": {
+        "defaults": {}
+      }
     },
     {
       "title": "RabbitMQ Filas",
@@ -426,7 +452,10 @@
         "uid": "prometheus"
       },
       "description": "Métricas de fila coletadas pelo endpoint /metrics/detailed do plugin rabbitmq_prometheus. O painel de disponibilidade abaixo monitora o endpoint agregado.",
-      "id": 11
+      "id": 11,
+      "fieldConfig": {
+        "defaults": {}
+      }
     },
     {
       "title": "PostgreSQL Transactions/s",
@@ -454,7 +483,12 @@
         "uid": "prometheus"
       },
       "description": "Taxa de commits e rollbacks por banco e instância, coletadas pelos dois postgres_exporter.",
-      "id": 12
+      "id": 12,
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix:transações/s"
+        }
+      }
     },
     {
       "title": "JVM Threads",
@@ -481,7 +515,10 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "id": 15
+      "id": 15,
+      "fieldConfig": {
+        "defaults": {}
+      }
     },
     {
       "id": 13,

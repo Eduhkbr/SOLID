@@ -6,7 +6,10 @@ providers:
     folder: 'SOLID'
     type: file
     disableDeletion: false
-    editable: true
+    # Acima de 10 s, Grafana usa polling. Eventos de arquivo podem não chegar
+    # por bind mount Windows/WSL2, deixando a UI com uma versão antiga.
+    updateIntervalSeconds: 30
+    allowUiUpdates: false
     options:
       path: /var/lib/grafana/dashboards
       foldersFromFilesStructure: false
