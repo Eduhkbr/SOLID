@@ -2,6 +2,10 @@
 
 Laboratório local com Java 25, Spring Boot 4.1.2, PostgreSQL 17, RabbitMQ, duas réplicas de cada API e Nginx. Payment grava pagamentos fictícios e um outbox transacional; Receipt consome eventos e produz comprovantes. Prometheus coleta métricas; as APIs enviam logs e traces OTLP ao Alloy, que encaminha para Loki e Tempo. Grafana reúne as consultas. O Alertmanager envia notificações para um receptor local.
 
+## Documentação
+
+O diretório [`@docs/`](@docs/README.md) reúne os capítulos de implantação, interfaces web, Grafana, diagnóstico, exercícios e análise com SonarQube Cloud. As consultas e práticas seguem a configuração atual do projeto.
+
 ## Preparar e executar
 
 Use Docker Desktop com Engine Linux/WSL2 e Docker Compose com `up --wait`. Reserve aproximadamente 10 GB de RAM para o Docker, além do Windows, e espaço para imagens e dependências do primeiro build. O limite somado dos serviços em execução é inferior a 8 GB; builds/testes precisam de margem adicional. Isso orienta a preparação do laboratório, não estima capacidade de produção. O build contém JDK 25 e Maven; o host não precisa instalá-los.
@@ -60,7 +64,7 @@ docker compose start receipt-api
 docker compose exec rabbitmq rabbitmqctl list_queues name messages_ready messages_unacknowledged consumers
 ```
 
-Faça uma experiência de cada vez e crie um pagamento durante a parada, guardando paymentId. Broker parado mantém o evento no outbox; consumidor parado pode manter mensagens na fila. Consulte o mesmo recibo após recuperar. Veja a [atividade do aluno](docs/atividade-aluno.md).
+Faça uma experiência de cada vez e crie um pagamento durante a parada, guardando paymentId. Broker parado mantém o evento no outbox; consumidor parado pode manter mensagens na fila. Consulte o mesmo recibo após recuperar. Veja a [atividade do aluno](@docs/05-exercicios.md).
 
 O Nginx usa DNS dinâmico e detecção passiva. Uma mudança pode causar erro transitório até a atualização do DNS/detecção; não há garantia de zero erro durante substituição de processos. GET pode seguir a outra réplica; não forçamos retry de POST já enviado. Duas réplicas neste host não protegem contra falha do host. Nginx, cada banco e RabbitMQ continuam sendo instâncias únicas.
 
@@ -91,7 +95,7 @@ As réplicas leem o mesmo outbox: somar seus gauges duplica o total. Consultas L
 
 Abra um trace no Tempo e siga para os logs. Para filtrar manualmente, use `{service_name="payment-api"} | trace_id="ID_DO_TRACE"`, substituindo pelo ID real. Não transforme identificadores de operações em labels indexadas.
 
-Os alertas têm [procedimentos de diagnóstico](docs/runbooks.md). A regra de réplicas espera duas instâncias e também detecta ausência total de alvos. Um alvo sem scrape não prova indisponibilidade do negócio. O receiver local permite inspecionar firing e resolved sem canais externos.
+Os alertas têm [procedimentos de diagnóstico](@docs/04-runbook-observabilidade.md). A regra de réplicas espera duas instâncias e também detecta ausência total de alvos. Um alvo sem scrape não prova indisponibilidade do negócio. O receiver local permite inspecionar firing e resolved sem canais externos.
 
 ## Executar a verificação completa
 
@@ -117,4 +121,4 @@ Esse encerramento preserva volumes. Não use `docker system prune` nem `down --v
 
 ## Referências
 
-Consulte as [fontes e links úteis](docs/referencias.md). Os Dockerfiles e arquivos de infraestrutura mantêm comentários para leitura em aula. Imagens têm versão e digest fixados: a tag identifica a versão de forma legível; o digest identifica a revisão do conteúdo. O agente tem checksum publicado verificado durante o build.
+Consulte as [fontes e links úteis](@docs/06-referencias.md). Os Dockerfiles e arquivos de infraestrutura mantêm comentários para leitura em aula. Imagens têm versão e digest fixados: a tag identifica a versão de forma legível; o digest identifica a revisão do conteúdo. O agente tem checksum publicado verificado durante o build.

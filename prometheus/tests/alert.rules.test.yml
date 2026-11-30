@@ -25,7 +25,7 @@
                 "severity": "critical"
               },
               "exp_annotations": {
-                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/@docs/04-runbook-observabilidade.md",
                 "summary": "Instancia do payment-api indisponivel",
                 "description": "O servico payment-api esta fora do ar ha mais de 1 minuto."
               }
@@ -65,7 +65,7 @@
                 "severity": "warning"
               },
               "exp_annotations": {
-                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/@docs/04-runbook-observabilidade.md",
                 "summary": "Pool de conexoes quase esgotado (payment-api)",
                 "description": "Mais de 80% das conexoes do pool de pagamentos estao em uso ha 1 minuto."
               }
@@ -102,7 +102,7 @@
                 "severity": "warning"
               },
               "exp_annotations": {
-                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/@docs/04-runbook-observabilidade.md",
                 "summary": "Taxa de erro HTTP 5xx elevada (payment-api)",
                 "description": "Mais de 5% das requisicoes estao retornando erro 5xx nos ultimos 5 minutos."
               }
@@ -137,7 +137,7 @@
                 "severity": "warning"
               },
               "exp_annotations": {
-                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/@docs/04-runbook-observabilidade.md",
                 "summary": "Uso de CPU elevado (payment-api)",
                 "description": "O uso de CPU esta acima de 80% por mais de 5 minutos."
               }
@@ -184,7 +184,7 @@
                 "severity": "warning"
               },
               "exp_annotations": {
-                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/@docs/04-runbook-observabilidade.md",
                 "summary": "Uso de memoria heap elevado (payment-api)",
                 "description": "Mais de 85% da heap JVM esta em uso ha 5 minutos."
               }
@@ -225,7 +225,7 @@
                 "severity": "warning"
               },
               "exp_annotations": {
-                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/@docs/04-runbook-observabilidade.md",
                 "summary": "Latencia P95 acima de 2s (payment-api)",
                 "description": "O percentil 95 da latencia esta acima de 2 segundos."
               }
@@ -261,7 +261,7 @@
                 "service": "rabbitmq"
               },
               "exp_annotations": {
-                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/@docs/04-runbook-observabilidade.md",
                 "summary": "RabbitMQ indisponível para coleta de métricas",
                 "description": "O endpoint Prometheus do RabbitMQ não responde em broker há mais de 30 segundos."
               }
@@ -296,7 +296,7 @@
                 "severity": "warning"
               },
               "exp_annotations": {
-                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/@docs/04-runbook-observabilidade.md",
                 "summary": "Fila RabbitMQ com mais de 5 mensagens",
                 "description": "A fila RabbitMQ 'payment.receipt.queue' esta acumulando mensagens."
               }
@@ -331,7 +331,7 @@
                 "severity": "critical"
               },
               "exp_annotations": {
-                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/@docs/04-runbook-observabilidade.md",
                 "summary": "Instancia do receipt-api indisponivel",
                 "description": "O servico receipt-api esta fora do ar ha mais de 1 minuto."
               }
@@ -368,7 +368,7 @@
                 "severity": "warning"
               },
               "exp_annotations": {
-                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/@docs/04-runbook-observabilidade.md",
                 "summary": "Taxa de erro HTTP 5xx elevada (receipt-api)",
                 "description": "Mais de 5% das requisicoes do receipt-api estao retornando erro 5xx."
               }
@@ -403,7 +403,7 @@
                 "severity": "warning"
               },
               "exp_annotations": {
-                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/@docs/04-runbook-observabilidade.md",
                 "summary": "Uso de CPU elevado (receipt-api)",
                 "description": "O uso de CPU do receipt-api esta acima de 80% por mais de 5 minutos."
               }
@@ -450,7 +450,7 @@
                 "severity": "warning"
               },
               "exp_annotations": {
-                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/@docs/04-runbook-observabilidade.md",
                 "summary": "Uso de memoria heap elevado (receipt-api)",
                 "description": "Mais de 85% da heap JVM do receipt-api esta em uso."
               }
@@ -491,7 +491,7 @@
                 "severity": "warning"
               },
               "exp_annotations": {
-                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/@docs/04-runbook-observabilidade.md",
                 "summary": "Latencia P95 acima de 2s (receipt-api)",
                 "description": "O percentil 95 da latencia do receipt-api esta acima de 2 segundos."
               }
@@ -531,7 +531,7 @@
                 "severity": "warning"
               },
               "exp_annotations": {
-                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/@docs/04-runbook-observabilidade.md",
                 "summary": "Pool de conexoes acima de 80% (receipt-api)",
                 "description": "Mais de 80% das conexoes do pool Hikari estao em uso ha 5 minutos."
               }
@@ -566,7 +566,7 @@
                 "severity": "warning"
               },
               "exp_annotations": {
-                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/@docs/04-runbook-observabilidade.md",
                 "summary": "Eventos aguardando publicação no outbox",
                 "description": "O outbox do Payment mantém 3 evento(s) sem confirmação de publicação."
               }
@@ -601,7 +601,7 @@
                 "severity": "critical"
               },
               "exp_annotations": {
-                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/@docs/04-runbook-observabilidade.md",
                 "summary": "Evento de pagamento aguardando há mais de 1 minuto",
                 "description": "O relay não publicou eventos pendentes; verifique broker, conectividade e tentativas."
               }
@@ -636,7 +636,7 @@
                 "severity": "warning"
               },
               "exp_annotations": {
-                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/@docs/04-runbook-observabilidade.md",
                 "summary": "Há mensagens na DLQ de comprovantes",
                 "description": "A fila payment.receipt.dlq contém mensagens que precisam de análise e redrive controlado."
               }
@@ -674,7 +674,7 @@
                 "job": "payment-api"
               },
               "exp_annotations": {
-                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/@docs/04-runbook-observabilidade.md",
                 "summary": "Payment com menos de duas réplicas coletadas",
                 "description": "Verifique containers, readiness, DNS e coleta antes de recriar a réplica."
               }
@@ -712,7 +712,7 @@
                 "job": "receipt-api"
               },
               "exp_annotations": {
-                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/@docs/04-runbook-observabilidade.md",
                 "summary": "Receipt com menos de duas réplicas coletadas",
                 "description": "Verifique containers, readiness, DNS e coleta antes de recriar a réplica."
               }
@@ -741,7 +741,7 @@
                 "job": "payment-api"
               },
               "exp_annotations": {
-                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/@docs/04-runbook-observabilidade.md",
                 "summary": "Payment com menos de duas réplicas coletadas",
                 "description": "Verifique containers, readiness, DNS e coleta antes de recriar a réplica."
               }
@@ -786,7 +786,7 @@
                 "job": "receipt-api"
               },
               "exp_annotations": {
-                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/docs/runbooks.md",
+                "runbook_url": "https://github.com/Eduhkbr/SOLID/blob/aula/orquestracao-observabilidade-mensageria/@docs/04-runbook-observabilidade.md",
                 "summary": "Receipt com menos de duas réplicas coletadas",
                 "description": "Verifique containers, readiness, DNS e coleta antes de recriar a réplica."
               }
