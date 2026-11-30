@@ -63,7 +63,20 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200, 503]));",
+                  "// Em Run/Runner/Newman, repete somente esta leitura; Send isolado não faz loop.",
+                  "let j; try { j=pm.response.json(); } catch (_) { j=null; }",
+                  "const ready=Boolean(pm.response.code===200);",
+                  "const key='retry_'+pm.info.requestId;",
+                  "const tries=Number(pm.variables.get(key)||0);",
+                  "if (!ready && tries<90) {",
+                  "    pm.variables.set(key,tries+1);",
+                  "    pm.execution.setNextRequest(pm.info.requestId);",
+                  "    setTimeout(()=>{},1000);",
+                  "} else {",
+                  "    pm.variables.unset(key);",
+                  "    pm.test(\"Prometheus atingiu prontidão\",()=>pm.expect(ready).to.equal(true));",
+                  "}"
                 ]
               }
             }
@@ -77,7 +90,7 @@
             "method": "GET",
             "header": [],
             "url": "{{lokiUrl}}/ready",
-            "description": ""
+            "description": "O primeiro probe pode iniciar a janela mínima de prontidão do ingester. Aguarda 200 no Runner, com prazo; não trata 503 persistente como sucesso."
           },
           "event": [
             {
@@ -85,7 +98,20 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200, 503]));",
+                  "// Em Run/Runner/Newman, repete somente esta leitura; Send isolado não faz loop.",
+                  "let j; try { j=pm.response.json(); } catch (_) { j=null; }",
+                  "const ready=Boolean(pm.response.code===200);",
+                  "const key='retry_'+pm.info.requestId;",
+                  "const tries=Number(pm.variables.get(key)||0);",
+                  "if (!ready && tries<90) {",
+                  "    pm.variables.set(key,tries+1);",
+                  "    pm.execution.setNextRequest(pm.info.requestId);",
+                  "    setTimeout(()=>{},1000);",
+                  "} else {",
+                  "    pm.variables.unset(key);",
+                  "    pm.test(\"Loki atingiu prontidão\",()=>pm.expect(ready).to.equal(true));",
+                  "}"
                 ]
               }
             }
@@ -107,7 +133,20 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200, 503]));",
+                  "// Em Run/Runner/Newman, repete somente esta leitura; Send isolado não faz loop.",
+                  "let j; try { j=pm.response.json(); } catch (_) { j=null; }",
+                  "const ready=Boolean(pm.response.code===200);",
+                  "const key='retry_'+pm.info.requestId;",
+                  "const tries=Number(pm.variables.get(key)||0);",
+                  "if (!ready && tries<90) {",
+                  "    pm.variables.set(key,tries+1);",
+                  "    pm.execution.setNextRequest(pm.info.requestId);",
+                  "    setTimeout(()=>{},1000);",
+                  "} else {",
+                  "    pm.variables.unset(key);",
+                  "    pm.test(\"Tempo atingiu prontidão\",()=>pm.expect(ready).to.equal(true));",
+                  "}"
                 ]
               }
             }

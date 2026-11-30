@@ -123,6 +123,70 @@
             }
           ],
           "response": []
+        },
+        {
+          "id": "f656250b-ca4b-5ffc-aa7f-a7b76f66f4db",
+          "name": "Grafana mostra o outbox pendente",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{grafanaUrl}}/api/ds/query",
+            "description": "Consulta instantânea do cartão Outbox pendente enquanto o broker está fora do ar. O teste lê o campo numérico, não o timestamp do frame.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"from\": \"now-5m\",\n  \"to\": \"now\",\n  \"queries\": [\n    {\n      \"refId\": \"A\",\n      \"expr\": \"max(payment_outbox_pending)\",\n      \"instant\": true,\n      \"range\": false,\n      \"datasource\": {\n        \"uid\": \"prometheus\",\n        \"type\": \"prometheus\"\n      }\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{grafanaUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{grafanaPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "// Em Run/Runner/Newman, repete somente esta leitura; Send isolado não faz loop.",
+                  "let j; try { j=pm.response.json(); } catch (_) { j=null; }",
+                  "const ready=Boolean(j && j.results && j.results.A && !j.results.A.error && j.results.A.frames.some(f=>f.schema.fields.some((field,i)=>field.type===\"number\" && f.data.values[i].some(value=>value>=1))));",
+                  "const key='retry_'+pm.info.requestId;",
+                  "const tries=Number(pm.variables.get(key)||0);",
+                  "if (!ready && tries<90) {",
+                  "    pm.variables.set(key,tries+1);",
+                  "    pm.execution.setNextRequest(pm.info.requestId);",
+                  "    setTimeout(()=>{},1000);",
+                  "} else {",
+                  "    pm.variables.unset(key);",
+                  "    pm.test(\"O mesmo indicador do painel mostra pendência no Grafana\",()=>pm.expect(ready).to.equal(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
         }
       ]
     },

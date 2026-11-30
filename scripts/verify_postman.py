@@ -42,6 +42,12 @@ def dc(*parts,overlay_file=False):
 def run(collection,folder=None):
     number=len(results)+1
     raw=f'newman-{number:02d}.json'
+    (private/raw).unlink(missing_ok=True)
+    definition=json.loads((repo/'postman'/(collection+'.postman_collection.json')).read_text(encoding='utf8'))
+    selected=definition['item'] if folder is None else [next(i for i in definition['item'] if i['name']==folder)]
+    def identifiers(items):
+        return {item['id'] for item in items if 'request' in item} | set().union(*(identifiers(item.get('item',[])) for item in items))
+    expected_ids=identifiers(selected)
     command=['run','/etc/newman/'+collection+'.postman_collection.json','-e','/state/environment.json',
              '--reporters','cli,json','--reporter-json-export','/state/'+raw,
              '--export-environment','/state/environment.json','--timeout','900000',
@@ -53,12 +59,15 @@ def run(collection,folder=None):
     report=json.loads((private/raw).read_text(encoding='utf8')) if (private/raw).exists() else {}
     stats=report.get('run',{}).get('stats',{})
     cases=[]
+    actual_ids=set()
     for execution in report.get('run',{}).get('executions',[]):
-        cases.append(dict(name=execution['item']['name'],httpStatus=(execution.get('response') or {}).get('code'),
+        actual_ids.add(execution['item']['id'])
+        cases.append(dict(requestId=execution['item']['id'],name=execution['item']['name'],httpStatus=(execution.get('response') or {}).get('code'),
                           assertions=[dict(name=a['assertion'],passed=not bool(a.get('error')),error=a.get('error',{}).get('message')) for a in execution.get('assertions',[])]))
-    result=dict(collection=collection,folder=folder,status='passed' if r.returncode==0 else 'failed',seconds=round(time.monotonic()-started,2),stats=stats,cases=cases)
+    passed=r.returncode==0 and bool(expected_ids) and expected_ids==actual_ids and stats.get('assertions',{}).get('total',0)>0
+    result=dict(collection=collection,folder=folder,status='passed' if passed else 'failed',seconds=round(time.monotonic()-started,2),expectedRequests=len(expected_ids),coveredRequests=len(actual_ids),stats=stats,cases=cases)
     results.append(result)
-    if r.returncode:raise AssertionError('Collection reprovada: '+collection+' / '+str(folder)+'; consulte newman.json e newman.log.')
+    if not passed:raise AssertionError('Collection reprovada ou incompleta: '+collection+' / '+str(folder)+'; consulte newman.json e newman.log.')
     print('PASS Postman '+collection+(' / '+folder if folder else ''),flush=True)
 
 urls=dict(baseUrl='http://nginx-lb',grafanaUrl='http://grafana:3000',prometheusUrl='http://prometheus:9090',lokiUrl='http://loki:3100',tempoUrl='http://tempo:3200',alertmanagerUrl='http://alertmanager:9093',rabbitmqUrl='http://rabbitmq:15672',grafanaUser=env['GRAFANA_USER'],grafanaPassword=env['GRAFANA_PASSWORD'],rabbitmqUser=env['RABBITMQ_USER'],rabbitmqPassword=env['RABBITMQ_PASS'])

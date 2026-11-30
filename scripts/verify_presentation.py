@@ -42,9 +42,11 @@ def wait(check,timeout=120):
         time.sleep(2)
     raise AssertionError('Sem dados válidos no prazo: '+str(last))
 
-def query(target,source,instant=False):
+def query(target,source,instant=None):
     t={**target,'datasource':source,'intervalMs':10000,'maxDataPoints':300}
-    if source['uid']=='prometheus':t.update(instant=instant,range=not instant,format='table' if instant else 'time_series')
+    if source['uid']=='prometheus':
+        current=bool(target.get('instant',False)) if instant is None else instant
+        t.update(instant=current,range=not current,format=target.get('format','time_series'))
     if source['uid']=='loki':t.update(queryType='range',maxLines=100,direction='backward')
     data=api('/api/ds/query',{'from':'now-15m','to':'now','queries':[t]})
     result=data['results'][t['refId']]
@@ -69,13 +71,24 @@ try:
     for path in sorted((repo/'grafana/dashboards').glob('*.json')):
         local=json.loads(path.read_text(encoding='utf8'))
         # Lê o que o Grafana realmente provisionou, não apenas o arquivo local.
-        deployed=api('/api/dashboards/uid/'+local['uid'])['dashboard']
+        def current_dashboard():
+            data=api('/api/dashboards/uid/'+local['uid'])['dashboard']
+            expected={x['id']:x for x in local['panels']}
+            if {x.get('id') for x in data['panels']}!=set(expected):return None
+            for panel in data['panels']:
+                actual=[(t.get('refId'),t.get('expr')) for t in panel.get('targets',[])]
+                wanted=[(t.get('refId'),t.get('expr')) for t in expected[panel['id']].get('targets',[])]
+                if actual!=wanted:return None
+            return data
+        deployed=wait(current_dashboard)
         ids=[panel.get('id') for panel in deployed.get('panels',[])]
         assert all(isinstance(i,int) and i>0 for i in ids) and len(set(ids))==len(ids),ids
         for panel in deployed.get('panels',[]):
             for target in panel.get('targets',[]):
                 if target.get('hide'):continue
                 source=target.get('datasource') or panel['datasource']
+                if source['uid']=='prometheus' and panel.get('type') in ('stat','gauge'):
+                    assert target.get('instant') and target.get('range') is False,target
                 record(deployed['title']+' / '+panel['title']+' / '+target['refId'],
                        lambda t=target,s=source:wait(lambda:query(t,s)),
                        dict(datasource=source['uid'],expression=target.get('expr')))

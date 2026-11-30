@@ -20,7 +20,9 @@
         {
           "expr": "up{job=~\"payment-api|receipt-api\"}",
           "legendFormat": "{{job}} {{instance}}",
-          "refId": "A"
+          "refId": "A",
+          "instant": true,
+          "range": false
         }
       ],
       "fieldConfig": {
@@ -58,7 +60,8 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "id": 1
+      "id": 1,
+      "description": "Estado atual por consulta instantânea; não reapresenta o último valor histórico de uma réplica removida."
     },
     {
       "title": "Alertas Disparando",
@@ -73,7 +76,9 @@
         {
           "expr": "count(ALERTS{alertstate=\"firing\"}) or vector(0)",
           "legendFormat": "firing",
-          "refId": "A"
+          "refId": "A",
+          "instant": true,
+          "range": false
         }
       ],
       "fieldConfig": {
@@ -96,7 +101,8 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "id": 2
+      "id": 2,
+      "description": "Estado atual por consulta instantânea; não reapresenta o último valor histórico de uma réplica removida."
     },
     {
       "title": "Uptime",
@@ -111,12 +117,16 @@
         {
           "expr": "process_uptime_seconds{job=\"payment-api\"}",
           "legendFormat": "payment {{instance}}",
-          "refId": "A"
+          "refId": "A",
+          "instant": true,
+          "range": false
         },
         {
           "expr": "process_uptime_seconds{job=\"receipt-api\"}",
           "legendFormat": "receipt {{instance}}",
-          "refId": "B"
+          "refId": "B",
+          "instant": true,
+          "range": false
         }
       ],
       "fieldConfig": {
@@ -128,7 +138,8 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "id": 3
+      "id": 3,
+      "description": "Estado atual por consulta instantânea; não reapresenta o último valor histórico de uma réplica removida."
     },
     {
       "title": "Request Rate (req/s)",
@@ -261,12 +272,16 @@
         {
           "expr": "sum by(job,instance)(jvm_memory_used_bytes{area=\"heap\",job=\"payment-api\"}) / sum by(job,instance)(jvm_memory_max_bytes{area=\"heap\",job=\"payment-api\"} > 0)",
           "legendFormat": "payment {{instance}}",
-          "refId": "A"
+          "refId": "A",
+          "instant": true,
+          "range": false
         },
         {
           "expr": "sum by(job,instance)(jvm_memory_used_bytes{area=\"heap\",job=\"receipt-api\"}) / sum by(job,instance)(jvm_memory_max_bytes{area=\"heap\",job=\"receipt-api\"} > 0)",
           "legendFormat": "receipt {{instance}}",
-          "refId": "B"
+          "refId": "B",
+          "instant": true,
+          "range": false
         }
       ],
       "fieldConfig": {
@@ -296,7 +311,8 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "id": 8
+      "id": 8,
+      "description": "Estado atual por consulta instantânea; não reapresenta o último valor histórico de uma réplica removida."
     },
     {
       "title": "CPU Usage",
@@ -471,7 +487,7 @@
       "id": 13,
       "title": "RabbitMQ Disponibilidade",
       "type": "stat",
-      "description": "up=1 indica scrape bem-sucedido do endpoint Prometheus nativo do broker; up=0 dispara RabbitMQIndisponivel após 30 segundos.",
+      "description": "up=1 indica scrape bem-sucedido do endpoint Prometheus nativo do broker; up=0 dispara RabbitMQIndisponivel após 30 segundos. Estado atual por consulta instantânea; não reapresenta o último valor histórico de uma réplica removida.",
       "gridPos": {
         "h": 4,
         "w": 6,
@@ -486,7 +502,9 @@
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
-          }
+          },
+          "instant": true,
+          "range": false
         }
       ],
       "fieldConfig": {
@@ -571,6 +589,112 @@
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
+      }
+    },
+    {
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "id": 16,
+      "title": "Outbox pendente",
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 18,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(payment_outbox_pending)",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "description": "Estado atual do outbox PostgreSQL compartilhado. max evita contar o mesmo evento uma vez por réplica. O recibo ainda depende da publicação e do consumo.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "id": 17,
+      "title": "Idade da pendência mais antiga",
+      "gridPos": {
+        "h": 4,
+        "w": 12,
+        "x": 0,
+        "y": 50
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(payment_outbox_oldest_pending_seconds)",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "description": "Estado atual do outbox PostgreSQL compartilhado. max evita contar o mesmo evento uma vez por réplica. O recibo ainda depende da publicação e do consumo.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 60
+              }
+            ]
+          }
+        },
+        "overrides": []
       }
     }
   ],
