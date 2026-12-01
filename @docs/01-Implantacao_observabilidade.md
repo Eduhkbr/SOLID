@@ -44,6 +44,45 @@ O PostgreSQL confirma pagamento e intenção de publicação na mesma transaçã
 
 O Compose cria duas réplicas por API no mesmo host. Nginx, bancos e broker têm uma instância cada. Essa topologia permite estudar balanceamento e recuperação de processos, mas continua dependente do Docker Desktop e do computador que o executa.
 
+### Como ler o `docker-compose.yml`
+
+O arquivo tem três áreas principais: configurações reutilizáveis no início (`x-*`), serviços em `services:` e recursos compartilhados em `volumes:` e `networks:`. Os campos `x-*` são extensões do Compose: servem para organizar configurações, mas não iniciam contêineres por conta própria.
+
+Neste arquivo, `&nome` declara uma âncora YAML e `*nome` a reutiliza. O operador `<<: *nome` mescla os campos da âncora no mapa atual. Assim, uma alteração comum pode ser feita uma vez e aplicada às APIs:
+
+```yaml
+x-api: &api
+  init: true
+  restart: unless-stopped
+  logging: *logging
+
+services:
+  payment-api:
+    <<: *api
+```
+
+| Bloco | O que configura neste laboratório |
+|---|---|
+| `x-logging: &logging` | Configuração do driver `json-file` do Docker. `max-size: "10m"` limita cada arquivo de log a 10 MB e `max-file: "3"` mantém até três arquivos por contêiner, evitando crescimento ilimitado dos logs locais. `logging: *logging` reaplica essa política nos serviços. Isso não envia logs ao Loki: a exportação de logs da aplicação é feita por OTLP, via Alloy. |
+| `x-api: &api` | Base comum das duas APIs. `init: true` adiciona um processo init para encaminhar sinais e recolher processos filhos; `read_only: true` protege o sistema de arquivos raiz, deixando `/tmp` gravável por meio de `tmpfs`; `cap_drop: [ALL]` remove capacidades Linux extras; `no-new-privileges:true` impede ganhar privilégios adicionais. Também define limites de memória, CPU e processos, tempo para encerramento gracioso e política de reinício. `deploy.replicas: 2` pede duas instâncias locais de cada API. |
+| `x-otel: &otel` | Variáveis comuns de instrumentação OpenTelemetry das APIs. Cada serviço adiciona seu próprio `OTEL_SERVICE_NAME`, além das configurações de negócio. |
+
+No `x-api`, `mem_limit`, `cpus` e `pids_limit` limitam, respectivamente, memória, CPU e quantidade de processos/threads do contêiner. `stop_grace_period` dá tempo ao processo para encerrar com segurança antes de o Docker forçá-lo a parar. `restart: unless-stopped` tenta reiniciar um contêiner que termina, exceto quando foi parado explicitamente. Os valores são limites didáticos para este host, não recomendações de capacidade para produção.
+
+No `x-otel`, `JAVA_TOOL_OPTIONS` faz a JVM carregar o agente OpenTelemetry que já está dentro da imagem da aplicação; também define um limite de heap proporcional à memória e saída em caso de falta de memória. `OTEL_EXPORTER_OTLP_ENDPOINT` aponta para `http://alloy:4318`: `alloy` é o nome DNS do serviço na rede interna do Compose e `4318` é a porta OTLP sobre HTTP. `OTEL_EXPORTER_OTLP_PROTOCOL` escolhe o formato de transporte. Os exportadores de traces e logs estão ativos; o de métricas está desativado porque Micrometer/Actuator já expõe métricas para o Prometheus. `always_on` amostra todos os traces, adequado ao baixo volume do exercício, mas pode gerar custo e volume elevados em produção. Os limites de fila reduzem o uso de memória, mas não tornam a telemetria durável.
+
+### O que é o Alloy neste Compose?
+
+Grafana Alloy é um coletor de telemetria: recebe sinais, pode processá-los e encaminhá-los aos sistemas que os armazenam. Aqui ele recebe **logs e traces** enviados pelas APIs por OTLP. Não é o banco de logs nem de traces: Loki armazena os logs, Tempo armazena os traces, e Grafana permite consultá-los.
+
+O serviço `alloy` no Compose monta [`prometheus/alloy-config.alloy`](../prometheus/alloy-config.alloy) como configuração somente leitura e executa `alloy run`. Essa configuração descreve o caminho dos dados:
+
+1. `otelcol.receiver.otlp` recebe logs e traces na porta interna `4318` (HTTP).
+2. `otelcol.processor.memory_limiter` aplica limites de memória; `otelcol.processor.batch` agrupa envios menores.
+3. `otelcol.exporter.otlphttp` encaminha logs para a API OTLP do Loki (`http://loki:3100/otlp`); `otelcol.exporter.otlp` encaminha traces para o endpoint OTLP do Tempo (`tempo:4317`).
+
+Esses nomes são resolvidos pela rede `monitoring`, compartilhada pelos serviços envolvidos. A porta de recepção do Alloy não é publicada no host: apenas os contêineres ligados à rede conseguem usá-la. O Alloy não monta o socket do Docker, portanto não descobre nem coleta automaticamente os logs de todos os contêineres. Os logs de infraestrutura continuam disponíveis com `docker compose logs`; neste laboratório, a telemetria OTLP do Alloy é somente a das aplicações. As filas e buffers descritos na configuração são limitados e ficam em memória: uma interrupção prolongada pode causar perda de telemetria, sem interromper por si só a persistência do negócio.
+
 ## 2. Preparar o ambiente
 
 Requisitos: Docker Desktop com Engine Linux/WSL2 e PowerShell. Reserve cerca de 10 GB de RAM para o Docker, além da memória usada pelo Windows. O primeiro build também armazena imagens e dependências Maven. O projeto define limites por serviço e retenção dos sinais.
