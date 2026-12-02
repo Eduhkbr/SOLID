@@ -108,8 +108,13 @@ try:
     tempo=api('/api/datasources/uid/tempo')
     config=tempo['jsonData']['tracesToLogsV2']
     assert config['datasourceUid']=='loki' and config['customQuery']
+    mappings={tag['key']:tag['value'] for tag in config.get('tags', [])}
+    assert mappings.get('service.name')=='service_name', 'Grafana precisa mapear service.name do span para service_name do Loki.'
+    template=config['query']
+    assert '${__tags}' in template and '${__trace.traceId}' in template, template
     for service in ('payment-api','receipt-api'):
-        expr=config['query'].replace('${__span.tags.service.name}',service).replace('${__trace.traceId}',golden['traceId'])
+        expr=template.replace('${__tags}',f'{mappings["service.name"]}="{service}"').replace('${__trace.traceId}',golden['traceId'])
+        assert '${' not in expr, expr
         def correlated(expr=expr):
             logs=api('/api/datasources/proxy/uid/loki/loki/api/v1/query_range?'+urllib.parse.urlencode(dict(query=expr,since='15m',limit=100)))
             return {'streams':len(logs['data']['result'])} if logs['data']['result'] else None

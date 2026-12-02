@@ -50,8 +50,11 @@ datasources:
         spanStartTimeShift: "-2s"
         spanEndTimeShift: "2s"
         filterBySpanID: false
+        tags:
+          - key: service.name
+            value: service_name
         customQuery: true
-        query: '{service_name="$${__span.tags.service.name}"} | trace_id="$${__trace.traceId}"'
+        query: '{$${__tags}} | trace_id="$${__trace.traceId}"'
       tracesToMetrics:
         datasourceUid: prometheus
         spanStartTimeShift: "-1h"
