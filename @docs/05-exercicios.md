@@ -1,119 +1,129 @@
-# Guia Didático: Ecossistema, Arquitetura e Observabilidade em Microsserviços
+# Exercícios de arquitetura e observabilidade
 
-## Lição 1: Visão Geral do Ecossistema
+As práticas usam o sistema de pagamentos e comprovantes. Execute os comandos na raiz do repositório, em PowerShell, com a stack iniciada pelo [guia de implantação](01-Implantacao_observabilidade.md). As portas seguem `.env.example`.
 
-### O que é um Ecossistema de Microsserviços?
-Um ecossistema de microsserviços é um conjunto de serviços independentes que trabalham juntos para formar uma aplicação maior. Cada serviço é responsável por uma funcionalidade específica, permitindo escalabilidade, manutenção e deploy independentes.
+Para cada prática, registre comandos, horário, IDs das operações, consultas usadas e resultados observados. As interpretações devem relacionar os dados encontrados à etapa do processamento, incluindo eventuais diferenças entre sinais.
 
-**Exemplo Prático:** Imagine uma loja online. Um microsserviço gerencia usuários, outro processa pagamentos, e um terceiro cuida de inventário. Eles se comunicam via mensagens ou APIs.
+## 1. Reconhecer os componentes
 
-### Nosso Caso de Estudo: Sistema de Pagamentos e Comprovantes
-Este projeto simula um sistema de pagamentos onde:
-- Usuários fazem pagamentos via API.
-- Eventos são processados assincronamente.
-- Dados são persistidos em um banco relacional.
-- Tudo é monitorado para garantir disponibilidade.
+Leia `docker-compose.yml`, os dois Dockerfiles e os fluxos das APIs. Identifique quais serviços atendem HTTP, quais armazenam dados e quais recebem telemetria.
 
----
-
-## Lição 2: Arquitetura dos Componentes
-
-### 1. Microsserviços
-- **payment-api**: Processa pagamentos. Expõe endpoints REST e publica eventos.
-- **receipt-api**: Gera comprovantes. Consome eventos e expõe APIs.
-
-**Exercício 1:** Acesse http://localhost:8082/actuator/health
-
-### 2. Banco de Dados
-- **postgres**: Armazena dados de forma relacional. Inicializado com scripts SQL.
-
-**Exercício 2:** Execute `docker compose logs postgres` e identifique as mensagens de inicialização.
-
-### 3. Mensageria
-- **rabbitmq**: Permite comunicação assíncrona, evitando dependências síncronas.
-
-**Pergunta:** Qual a diferença entre comunicação síncrona e assíncrona?
-
-### 4. Balanceamento de Carga
-- **nginx-lb**: Distribui requisições entre instâncias para alta disponibilidade.
-
-### 5. Observabilidade
-- **prometheus**: Coleta métricas.
-- **grafana**: Visualiza métricas.
-- **alertmanager**: Gerencia alertas.
-- **postgres-exporter** e **rabbitmq-exporter**: Exportam métricas específicas.
-- **loki** e **promtail**: Gerenciam logs.
-
-**Exercício 3:** Acesse http://localhost:9090/targets
-
-### 6. Infraestrutura
-- **Volumes**: Persistem dados.
-- **Redes**: Isolam comunicação.
-
----
-
-## Lição 3: Fluxo de Dados e Comunicação
-
-### Como os Dados Fluem?
-1. Usuário → nginx-lb → payment-api ou receipt-api.
-2. payment-api → PostgreSQL + RabbitMQ.
-3. receipt-api ← RabbitMQ → PostgreSQL.
-4. Métricas → Prometheus → Alertmanager.
-5. Logs → Promtail → Loki → Grafana.
-
-**Diagrama Interativo:**
-```
-Usuário
-  |
-[nginx-lb]
-  |         \
-[payment-api]  [receipt-api]
-   |   |         |   |
- [PostgreSQL]  [RabbitMQ]
-   |   |         |   |
-[postgres-exporter] [rabbitmq-exporter]
-   |   |         |   |
- [Prometheus]---[Alertmanager]
-   |   |         | 
- [Grafana]   [Loki]
-                |
-            [Promtail]
+```powershell
+docker compose ps
+docker compose logs --tail 40 postgres-payments postgres-receipts
+docker compose exec payment-api curl --fail --silent http://localhost:8082/actuator/health/readiness
+docker compose exec receipt-api curl --fail --silent http://localhost:8083/actuator/health/readiness
 ```
 
-**Exercício 4:** Via postman faça uma chamada em um endpoint do payment-api e observe os logs no RabbitMQ (http://localhost:15672).
+Explique o papel de cada banco, do broker, das redes e dos volumes. Compare o alcance da rede `frontend` com as redes dos bancos e de monitoramento. Localize no Compose onde os limites de memória e a quantidade de réplicas são declarados.
 
----
+## 2. Criar e acompanhar um pagamento
 
-## Lição 4: Observabilidade
+Importe as três collections e o environment de [`postman/`](../postman/README.md). Execute `01-API-Payment-Receipt` na ordem original. Registre um `paymentId`, a resposta de criação e o comprovante correspondente.
 
-### Monitoramento
-Prometheus coleta métricas (ex: uso de CPU, latência). Grafana cria dashboards.
+Compare BOLETO, CREDIT_CARD e PIX. Examine também uma entrada inválida e uma operação de estorno. Descreva o que os códigos de resposta confirmam em cada etapa e quais leituras foram necessárias para observar a conclusão.
 
-**Exercício 5:** No Grafana (http://localhost:3000, user: admin, pass: admin).
+## 3. Observar as réplicas
 
-### Alertas
-Alertmanager exibe alertas baseados em regras (ex: serviço down).
+```powershell
+1..8 | ForEach-Object { curl.exe -fsS 'http://localhost:18080/api/payments/host' }
+```
 
-**Exercício 6:** Pare o receipt-api (`docker compose stop receipt-api`) e veja o alerta em http://localhost:9093.
+No Prometheus, execute:
 
-### Logs
-Loki centraliza logs para busca rápida.
+```promql
+up{job=~"payment-api|receipt-api"}
+```
 
-**Exercício 7:** No Grafana, explore a seção "Explore" e busque logs do payment-api.
-1. Acesse http://localhost:3000 (usuário: admin, senha: admin).
-2. No menu lateral esquerdo, clique em "Explore" (ícone de bússola).
-3. No topo da página, selecione a fonte de dados "Loki" (se não estiver selecionada).
-4. Clique em Add query, selecione em label filters "job" = "docker"
-5. Clique em "Run query" para executar e visualizar os logs.
-6. Se não aparecer nada, verifique se o Loki está rodando (`docker compose ps loki`) e se há logs recentes no container (`docker compose logs promtail`).
+Relacione as identidades HTTP com as instâncias encontradas na coleta. Descreva o que a experiência demonstra sobre distribuição de chamadas e quais componentes do laboratório ainda dependem de uma única instância ou host.
 
-## Benefícios e Desafios
+## 4. Investigar uma jornada com três sinais
 
-### Benefícios
-- **Escalabilidade:** Escalone serviços individualmente.
-- **Resiliência:** Falhas isoladas.
-- **Observabilidade:** Monitoramento completo.
+Execute `02-Observabilidade` e guarde o `paymentId` e o `traceId` dessa execução. No Grafana:
 
-### Desafios
-- **Complexidade:** Mais componentes para gerenciar.
-- **Latência:** Comunicação entre serviços.
+1. Localize o período nos gráficos de taxa e latência HTTP.
+2. Em Loki, procure os logs da operação nos dois serviços.
+3. Abra o trace pelo link do detalhe do log ou pela busca **Trace ID** do Tempo.
+4. Identifique spans de HTTP, banco, publicação e consumo AMQP presentes no trace.
+
+Apresente o encadeamento observado e diferencie `paymentId`, `eventId` e `traceId`. Use as consultas do [manual Grafana](03-manual-basico-grafana-dashboards.md). Se um sinal não aparecer, registre a consulta, a janela e a hipótese investigada.
+
+## 5. Comparar consultas e criar um painel
+
+No Explore, execute consultas de requisições/s, erros/s e proporção de erros. Identifique suas unidades e denominadores. Compare também heap por réplica, conexões Hikari e quantidade de pendências no outbox.
+
+Crie um dashboard próprio com um gráfico de requisições por segundo e um cartão de pendências. Configure título, legenda, unidade e tipo de consulta apropriados. Exporte o JSON do dashboard e explique a diferença entre conservar essa configuração e conservar o histórico das métricas.
+
+## 6. Interromper e recuperar o broker
+
+Na collection `03-Experimentos-Falhas`, execute uma pasta por vez. No Runner, habilite **Keep variable values** para preservar os IDs entre pastas.
+
+```powershell
+docker compose stop rabbitmq
+```
+
+Execute a pasta **01 Broker parado**. Registre o pagamento criado, a resposta de consulta do recibo e os sinais de outbox e broker. Abra os logs das APIs e os painéis correspondentes.
+
+```powershell
+docker compose start rabbitmq
+```
+
+Execute **02 Broker recuperado**. Compare os sinais e consulte a mesma operação. Descreva em que etapa o trabalho ficou esperando e quais dados sustentam a conclusão.
+
+## 7. Interromper e recuperar Receipt
+
+Com o experimento anterior concluído:
+
+```powershell
+docker compose stop receipt-api
+```
+
+Execute **03 Receipt parado**. Observe o comportamento HTTP do serviço, os consumidores e as mensagens da fila:
+
+```powershell
+docker compose exec rabbitmq rabbitmqctl list_queues name messages_ready messages_unacknowledged consumers
+```
+
+```powershell
+docker compose start receipt-api
+docker compose up -d --no-deps --wait --wait-timeout 360 receipt-api
+```
+
+Execute **04 Receipt recuperado**. Compare essa falha com a parada do broker e acompanhe a operação até seu resultado final.
+
+## 8. Reduzir uma réplica e acompanhar alertas
+
+```powershell
+docker compose up -d --scale payment-api=1 payment-api
+```
+
+Execute **05 Réplica reduzida**. Confira a coleta no Prometheus, o estado da regra e o alerta no Alertmanager. Acompanhe também o atendimento HTTP da aplicação.
+
+```powershell
+docker compose up -d --scale payment-api=2 --wait --wait-timeout 360 payment-api
+```
+
+Execute **06 Réplica restaurada**. Registre os horários de redução, alerta, restauração e resolução. Consulte as notificações locais pelo comando do [runbook](04-runbook-observabilidade.md#8-alertas-e-notificações) e explique a relação entre scrape, avaliação, `for` e agrupamento.
+
+## 9. Análise da arquitetura
+
+Com base nas experiências, discuta:
+
+- O que precisa compartilhar a mesma transação para preservar pagamento e intenção de publicação?
+- Em que pontos uma mensagem pode ser entregue mais de uma vez?
+- O que a confirmação do broker permite concluir e o que depende do consumidor?
+- Como distinguir trabalho pendente de ausência de telemetria?
+- Quais falhas são cobertas por duas réplicas e quais dependem de outro host ou de outra topologia?
+- Que informação seria necessária para definir um SLI de tempo até o comprovante?
+
+## Entrega
+
+Organize um relatório com a arquitetura identificada, os IDs das operações, a linha do tempo de cada falha, consultas e capturas de resultados. Inclua os comandos de recuperação e a confirmação do resultado da mesma operação. Para o painel próprio, entregue o JSON exportado e explique as unidades das consultas.
+
+Ao encerrar:
+
+```powershell
+docker compose down
+```
+
+Esse comando preserva os dados dos volumes. As experiências não exigem apagar filas, bancos ou volumes.

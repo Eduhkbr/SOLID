@@ -1,376 +1,294 @@
-# =========================
-# Arquivo docker-compose.yml
-#
-# Este arquivo orquestra múltiplos serviços para um sistema de pagamentos e comprovantes,
-# utilizando PostgreSQL, RabbitMQ, Nginx (load balancer) e dois microsserviços Java Spring Boot.
-# =========================
+# Laboratório local. Réplicas neste host não protegem contra falha do host.
+name: aula-observabilidade
+
+x-logging: &logging
+  driver: json-file
+  options: {max-size: "10m", max-file: "3"}
+
+x-api: &api
+  init: true
+  read_only: true
+  tmpfs: ["/tmp:size=96m,mode=1777"]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  mem_limit: 900m
+  cpus: 1.0
+  pids_limit: 256
+  stop_grace_period: 45s
+  restart: unless-stopped
+  logging: *logging
+  # Compose local cria as réplicas. Não há portas individuais publicadas.
+  deploy: {replicas: 2}
+
+x-otel: &otel
+  # JAVA_TOOL_OPTIONS é lido pela JVM; o agente está dentro da imagem.
+  JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=55 -XX:+ExitOnOutOfMemoryError -javaagent:/otel/javaagent.jar"
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  OTEL_TRACES_EXPORTER: otlp
+  OTEL_LOGS_EXPORTER: otlp
+  # Micrometer/Actuator já fornece as métricas; evitamos coleta duplicada.
+  OTEL_METRICS_EXPORTER: none
+  # 100% só no laboratório de baixo volume. Revisar custo e dados em produção.
+  OTEL_TRACES_SAMPLER: always_on
+  OTEL_BSP_MAX_QUEUE_SIZE: "1024"
+  OTEL_BLRP_MAX_QUEUE_SIZE: "1024"
 
 services:
-  # =========================
-  # Serviço de Banco de Dados PostgreSQL
-  # =========================
   postgres-payments:
-    image: postgres:17  # Usa a imagem oficial do PostgreSQL versão 17
-    container_name: postgres_payments  # Nome do container para fácil identificação
+    image: postgres:17-bookworm@sha256:40865bc877a289da75963d97d72b59633f639fc5af7a4e856bfa3714cae5b536
     environment:
-      POSTGRES_USER: ${POSTGRES_USER}  # Usuário do banco, definido em .env
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}  # Senha do banco, definido em .env
-      POSTGRES_DB: ${POSTGRES_PAYMENTS_DB}  # Nome do banco de dados principal
-    networks:
-      - payment-db-network  # Rede para microsserviço de pagamentos
-    ports:
-      - "${POSTGRES_PAYMENTS_PORT}:5432"  # Expõe a porta padrão do PostgreSQL
+      POSTGRES_USER: ${POSTGRES_USER:?Defina POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD}
+      POSTGRES_DB: paymentdb
+      APP_DB_USER: ${PAYMENT_DB_USER:-payment_app}
+      APP_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?Defina PAYMENT_DB_PASSWORD}
+      MONITOR_DB_PASSWORD: ${MONITOR_DB_PASSWORD:?Defina MONITOR_DB_PASSWORD}
     volumes:
-      - pgdata_payments:/var/lib/postgresql/data  # Persistência dos dados do banco
-      - ./database/init-payments:/docker-entrypoint-initdb.d  # Scripts de inicialização do banco
+      - pgdata_payments:/var/lib/postgresql/data
+      - ./database/init-service-db.sh:/docker-entrypoint-initdb.d/01-service.sh:ro
+    networks: [payment-db]
+    # Banco fica acessível na rede interna, sem publicar 5432 no Windows.
     healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_PAYMENTS_DB}" ]  # Verifica se o banco está pronto
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
-
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d paymentdb']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 15s
+    mem_limit: 384m
+    cpus: 0.75
+    pids_limit: 128
+    logging: *logging
   postgres-receipts:
-    image: postgres:17  # Usa a imagem oficial do PostgreSQL versão 17
-    container_name: postgres_receipts  # Nome do container para fácil identificação
+    image: postgres:17-bookworm@sha256:40865bc877a289da75963d97d72b59633f639fc5af7a4e856bfa3714cae5b536
     environment:
-      POSTGRES_USER: ${POSTGRES_USER}  # Usuário do banco, definido em .env
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}  # Senha do banco, definido em .env
-      POSTGRES_DB: ${POSTGRES_RECEIPTS_DB}  # Nome do banco de dados principal
-    networks:
-      - receipt-db-network  # Rede para microsserviço de comprovantes
-    ports:
-      - "${POSTGRES_RECEIPTS_PORT}:5432"  # Expõe a porta padrão do PostgreSQL
+      POSTGRES_USER: ${POSTGRES_USER:?Defina POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD}
+      POSTGRES_DB: receiptdb
+      APP_DB_USER: ${RECEIPT_DB_USER:-receipt_app}
+      APP_DB_PASSWORD: ${RECEIPT_DB_PASSWORD:?Defina RECEIPT_DB_PASSWORD}
+      MONITOR_DB_PASSWORD: ${MONITOR_DB_PASSWORD:?Defina MONITOR_DB_PASSWORD}
     volumes:
-      - pgdata_receipts:/var/lib/postgresql/data  # Persistência dos dados do banco
-      - ./database/init-receipts:/docker-entrypoint-initdb.d  # Scripts de inicialização do banco
+      - pgdata_receipts:/var/lib/postgresql/data
+      - ./database/init-service-db.sh:/docker-entrypoint-initdb.d/01-service.sh:ro
+    networks: [receipt-db]
     healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_RECEIPTS_DB}" ]  # Verifica se o banco está pronto
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
-
-  # =========================
-  # Serviço de Mensageria RabbitMQ
-  # =========================
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d receiptdb']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 15s
+    mem_limit: 384m
+    cpus: 0.75
+    pids_limit: 128
+    logging: *logging
   rabbitmq:
-    image: rabbitmq:4.1-management  # Imagem do RabbitMQ com interface de gerenciamento
-    container_name: rabbitmq_broker
-    networks:
-      - payment-mq-network  # Rede para microsserviço de pagamentos
-      - receipt-mq-network  # Rede para microsserviço de comprovantes
-    ports:
-      - "5672:5672"    # Porta padrão do RabbitMQ
-      - "15672:15672"  # Porta do painel de administração
-    volumes:
-      - ./rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins # Habilita plugins Shovel
+    image: rabbitmq:4.3.6-management@sha256:54cb013d76cd1fd6c0a0708f34062ad61c452bb6f016b434c6c33f1a765d2b58
+    hostname: rabbitmq
     environment:
-      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}  # Usuário padrão, definido em .env
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS}  # Senha padrão, definido em .env
-    healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "status"]  # Verifica se o RabbitMQ está pronto
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
-
-  # =========================
-  # Load Balancer (Nginx)
-  # =========================
-  nginx-lb:
-    image: nginx:latest  # Imagem oficial do Nginx
-    container_name: nginx_load_balancer
-    ports:
-      - "80:80"  # Porta de entrada HTTP para o sistema
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?Defina RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:?Defina RABBITMQ_PASS}
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "+S 2:2 +sbwt none +sbwtdcpu none +sbwtdio none"
+    ports: ["127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"]
     volumes:
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro  # Monta o arquivo de configuração do Nginx
-    networks:
-      - payment-mq-network
-      - receipt-mq-network
-    depends_on:
-      payment-api:
-        condition: service_healthy
-      receipt-api:
-        condition: service_healthy
-
-  # =========================
-  # Microsserviço de Pagamentos
-  # =========================
+      - rabbitmq_data:/var/lib/rabbitmq
+      - ./rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
+    networks: [payment-mq, receipt-mq, monitoring]
+    healthcheck:
+      test: [CMD, rabbitmq-diagnostics, -q, check_running]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    mem_limit: 768m
+    cpus: 1.0
+    pids_limit: 256
+    logging: *logging
   payment-api:
-    # build local a partir do Dockerfile do projeto
-    build:
-      context: ./PaymentSolidApi  # Diretório do projeto Java
-      dockerfile: Dockerfile      # Dockerfile a ser usado
-    deploy:
-      replicas: 2 # Cria 2 instâncias para balanceamento de carga
-      resources:
-        limits:
-          cpus: '1.0'   # CPU suficiente para startup com OTel agent
-          memory: 900M   # Memória para JVM + OTel agent overhead
-    networks:
-      - payment-db-network  # Acesso ao PostgreSQL
-      - payment-mq-network  # Acesso ao RabbitMQ
+    <<: *api
+    image: ${PAYMENT_IMAGE:-aula-observabilidade-payment:local}
+    build: {context: ./PaymentSolidApi}
+    networks: [frontend, payment-db, payment-mq, monitoring]
     environment:
-      - INSTANCE_ID=${COMPOSE_PROJECT_NAME}_payment-api_1
-      - SERVER_PORT=8082  # Porta interna do serviço
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-payments:5432/${POSTGRES_PAYMENTS_DB}  # URL do banco
-      - SPRING_DATASOURCE_USERNAME=${POSTGRES_USER}
-      - SPRING_DATASOURCE_PASSWORD=${POSTGRES_PASSWORD}
-      - SPRING_RABBITMQ_HOST=rabbitmq
-      - SPRING_RABBITMQ_USERNAME=${RABBITMQ_USER}
-      - SPRING_RABBITMQ_PASSWORD=${RABBITMQ_PASS}
-      - OTEL_EXPORTER_OTLP_ENDPOINT=http://tempo:4317
-      - OTEL_EXPORTER_OTLP_PROTOCOL=grpc
-      - OTEL_METRICS_EXPORTER=none
-      - OTEL_LOGS_EXPORTER=none
-      - OTEL_SERVICE_NAME=PaymentSolidApi
+      <<: *otel
+      OTEL_SERVICE_NAME: payment-api
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-payments:5432/paymentdb
+      SPRING_DATASOURCE_USERNAME: ${PAYMENT_DB_USER:-payment_app}
+      SPRING_DATASOURCE_PASSWORD: ${PAYMENT_DB_PASSWORD:?Defina PAYMENT_DB_PASSWORD}
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:?Defina RABBITMQ_USER}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASS:?Defina RABBITMQ_PASS}
     depends_on:
-      postgres-payments:
-        condition: service_healthy  # Só inicia após o banco estar pronto
-      rabbitmq:
-        condition: service_healthy  # Só inicia após o RabbitMQ estar pronto
+      postgres-payments: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
     healthcheck:
-      test: [ "CMD-SHELL", "curl -f http://localhost:8082/actuator/health/liveness || exit 1" ]
-      interval: 15s
-      timeout: 5s
-      retries: 20
-      start_period: 180s
-
-  # =========================
-  # Microsserviço de Comprovantes
-  # =========================
+      test: [CMD, curl, --fail, --silent, --max-time, "3", http://localhost:8082/actuator/health/readiness]
+      interval: 10s
+      timeout: 4s
+      retries: 24
+      start_period: 120s
   receipt-api:
-    build:
-      context: ./ReceiptApi
-      dockerfile: Dockerfile
-    deploy:
-      replicas: 2 # Cria 2 instâncias para balanceamento de carga
-      resources:
-        limits:
-          cpus: '1.0'   # CPU suficiente para startup com OTel agent
-          memory: 900M   # Memória para JVM + OTel agent overhead
-    networks:
-      - receipt-db-network  # Acesso ao PostgreSQL
-      - receipt-mq-network  # Acesso ao RabbitMQ
+    <<: *api
+    image: ${RECEIPT_IMAGE:-aula-observabilidade-receipt:local}
+    build: {context: ./ReceiptApi}
+    networks: [frontend, receipt-db, receipt-mq, monitoring]
     environment:
-      - INSTANCE_ID=${COMPOSE_PROJECT_NAME}_receipt-api_1
-      - SERVER_PORT=8083
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-receipts:5432/${POSTGRES_RECEIPTS_DB}
-      - SPRING_RABBITMQ_HOST=rabbitmq
-      - SPRING_RABBITMQ_USERNAME=${RABBITMQ_USER}
-      - SPRING_RABBITMQ_PASSWORD=${RABBITMQ_PASS}
-      - SPRING_DATASOURCE_USERNAME=${POSTGRES_USER}
-      - SPRING_DATASOURCE_PASSWORD=${POSTGRES_PASSWORD}
-      - OTEL_EXPORTER_OTLP_ENDPOINT=http://tempo:4317
-      - OTEL_EXPORTER_OTLP_PROTOCOL=grpc
-      - OTEL_METRICS_EXPORTER=none
-      - OTEL_LOGS_EXPORTER=none
-      - OTEL_SERVICE_NAME=ReceiptApi
+      <<: *otel
+      OTEL_SERVICE_NAME: receipt-api
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-receipts:5432/receiptdb
+      SPRING_DATASOURCE_USERNAME: ${RECEIPT_DB_USER:-receipt_app}
+      SPRING_DATASOURCE_PASSWORD: ${RECEIPT_DB_PASSWORD:?Defina RECEIPT_DB_PASSWORD}
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:?Defina RABBITMQ_USER}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASS:?Defina RABBITMQ_PASS}
     depends_on:
-      postgres-receipts:
-        condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
+      postgres-receipts: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
     healthcheck:
-      test: [ "CMD-SHELL", "curl -f http://localhost:8083/actuator/health/liveness || exit 1" ]
-      interval: 15s
-      timeout: 5s
-      retries: 20
-      start_period: 180s
-
-  # =========================
-  # Exporter do PostgreSQL (para Prometheus)
-  # =========================
+      test: [CMD, curl, --fail, --silent, --max-time, "3", http://localhost:8083/actuator/health/readiness]
+      interval: 10s
+      timeout: 4s
+      retries: 24
+      start_period: 120s
+  nginx-lb:
+    image: nginx:1.30.8-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
+    ports: ["127.0.0.1:${HTTP_PORT:-18080}:80"]
+    volumes: ["./nginx/nginx.conf:/etc/nginx/nginx.conf:ro", "./nginx/proxy_params_aula.conf:/etc/nginx/proxy_params_aula.conf:ro"]
+    networks: [frontend]
+    depends_on:
+      payment-api: {condition: service_healthy}
+      receipt-api: {condition: service_healthy}
+    mem_limit: 64m
+    cpus: 0.5
+    pids_limit: 64
+    logging: *logging
   postgres-exporter-payments:
-    image: quay.io/prometheuscommunity/postgres-exporter
-    container_name: postgres_exporter_payments
+    image: prometheuscommunity/postgres-exporter:v0.21.1@sha256:3b8e05a84282cd1199ad2fb6c66f362738bf4c68c1547d8f4226a34a7dd6d8d7
     environment:
-      - DATA_SOURCE_NAME=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres-payments:5432/${POSTGRES_PAYMENTS_DB}?sslmode=disable
-    depends_on:
-      - postgres-payments
-    networks:
-      - payment-db-network
-    ports:
-      - "${POSTGRES_EXPORTER_PAYMENTS_PORT}:9187"
-
+      DATA_SOURCE_URI: postgres-payments:5432/paymentdb?sslmode=disable
+      DATA_SOURCE_USER: lab_monitor
+      DATA_SOURCE_PASS: ${MONITOR_DB_PASSWORD:?Defina MONITOR_DB_PASSWORD}
+    networks: [payment-db, monitoring]
+    depends_on: {postgres-payments: {condition: service_healthy}}
+    mem_limit: 96m
+    cpus: 0.25
+    logging: *logging
   postgres-exporter-receipts:
-    image: quay.io/prometheuscommunity/postgres-exporter
-    container_name: postgres_exporter_receipts
+    image: prometheuscommunity/postgres-exporter:v0.21.1@sha256:3b8e05a84282cd1199ad2fb6c66f362738bf4c68c1547d8f4226a34a7dd6d8d7
     environment:
-      - DATA_SOURCE_NAME=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres-receipts:5432/${POSTGRES_RECEIPTS_DB}?sslmode=disable
-    depends_on:
-      - postgres-receipts
-    networks:
-      - receipt-db-network
-    ports:
-      - "${POSTGRES_EXPORTER_RECEIPTS_PORT}:9187"
-
-  # =========================
-  # Exporter do RabbitMQ (para Prometheus)
-  # =========================
-  rabbitmq-exporter:
-    image: kbudde/rabbitmq-exporter
-    container_name: rabbitmq_exporter
-    environment:
-      - RABBIT_URL=http://rabbitmq:15672
-      - RABBIT_USER=${RABBITMQ_USER}
-      - RABBIT_PASSWORD=${RABBITMQ_PASS}
-    depends_on:
-      - rabbitmq
-    networks:
-      - payment-mq-network
-      - receipt-mq-network
-    ports:
-      - "9419:9419"
-
-  # =========================
-  # Prometheus (Coleta de Métricas)
-  # =========================
+      DATA_SOURCE_URI: postgres-receipts:5432/receiptdb?sslmode=disable
+      DATA_SOURCE_USER: lab_monitor
+      DATA_SOURCE_PASS: ${MONITOR_DB_PASSWORD:?Defina MONITOR_DB_PASSWORD}
+    networks: [receipt-db, monitoring]
+    depends_on: {postgres-receipts: {condition: service_healthy}}
+    mem_limit: 96m
+    cpus: 0.25
+    logging: *logging
   prometheus:
-    image: prom/prometheus:latest
-    container_name: prometheus
-    ports:
-      - "9090:9090"
+    image: prom/prometheus:v3.15.1@sha256:fa3302279710be2f21a8301ec17a8b4f2301fd829bd113839b3b6b02b6f191a2
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --web.enable-remote-write-receiver
+      # Tempo gera métricas de spans. Este receiver é apenas interno ao laboratório.
+      - --storage.tsdb.retention.time=24h
+      - --storage.tsdb.retention.size=512MB
+    ports: ["127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"]
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./prometheus/alert.rules.yml:/etc/prometheus/alert.rules.yml:ro
-      - prometheus_data:/prometheus  # Volume dedicado para persistência dos dados do Prometheus
-    networks:
-      - payment-db-network
-      - receipt-db-network
-      - payment-mq-network
-      - receipt-mq-network
-
-  # =========================
-  # Grafana
-  # =========================
+      - ./prometheus/tests:/etc/prometheus/tests:ro
+      - prometheus_data:/prometheus
+    networks: [monitoring]
+    mem_limit: 512m
+    cpus: 0.75
+    logging: *logging
   grafana:
-    image: grafana/grafana:latest
-    container_name: grafana
-    ports:
-      - "3000:3000"
-    networks:
-      - payment-db-network
-      - receipt-db-network
-      - payment-mq-network
-      - receipt-mq-network
-    depends_on:
-      prometheus:
-        condition: service_started
-      loki:
-        condition: service_healthy
-      tempo:
-        condition: service_started
+    image: grafana/grafana:13.2.7@sha256:9fd7619deb8923fc422f2183c3f82fc8dc2f668fd2b54b087336f597cfd92b0d
+    ports: ["127.0.0.1:${GRAFANA_PORT:-3000}:3000"]
     environment:
-      - GF_SECURITY_ADMIN_PASSWORD=admin
-      - GF_USERS_DEFAULT_THEME=dark
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_USER:-professor}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?Defina GRAFANA_PASSWORD}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
     volumes:
       - grafana_data:/var/lib/grafana
-      - ./grafana/provisioning:/etc/grafana/provisioning
-      - ./grafana/dashboards:/var/lib/grafana/dashboards
-
-  # =========================
-  # Alertmanager (Gerenciamento de Alertas)
-  # =========================
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    networks: [monitoring]
+    mem_limit: 384m
+    cpus: 0.75
+    logging: *logging
   alertmanager:
-    image: prom/alertmanager:latest
-    container_name: alertmanager
-    ports:
-      - "9093:9093"  # Interface web do Alertmanager
+    image: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml", "--storage.path=/alertmanager", "--data.retention=24h"]
+    ports: ["127.0.0.1:${ALERTMANAGER_PORT:-9093}:9093"]
     volumes:
-      - ./prometheus/alertmanager.yml:/etc/alertmanager/alertmanager.yml
-    networks:
-      - payment-db-network
-      - receipt-db-network
-      - payment-mq-network
-      - receipt-mq-network
-
-  # =========================
-  # Loki (Centralização de Logs)
-  # =========================
+      - ./prometheus/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager_data:/alertmanager
+    networks: [monitoring]
+    mem_limit: 96m
+    cpus: 0.25
+    logging: *logging
+  alert-webhook-sink:
+    image: python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e
+    command: ["python", "/app/alert_webhook_sink.py"]
+    volumes:
+      - ./scripts/alert_webhook_sink.py:/app/alert_webhook_sink.py:ro
+      - alert_notifications:/data
+    networks: [monitoring]
+    mem_limit: 64m
+    cpus: 0.25
+    logging: *logging
   loki:
-    image: grafana/loki:3.4.2
-    container_name: loki
-    ports:
-      - "3100:3100"  # Porta padrão da API do Loki
-    command: -config.file=/etc/loki/local-config.yaml
+    image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+    ports: ["127.0.0.1:${LOKI_PORT:-3100}:3100"]
     volumes:
       - loki_data:/loki
-      - ./prometheus/loki-config.yaml:/etc/loki/local-config.yaml
-    healthcheck:
-      test: [ "CMD-SHELL", "wget --quiet --tries=1 --output-document=- http://localhost:3100/ready || exit 1" ]
-      interval: 15s
-      timeout: 5s
-      retries: 10
-      start_period: 30s
-    networks:
-      - payment-db-network
-      - receipt-db-network
-      - payment-mq-network
-      - receipt-mq-network
-
-  # =========================
-  # Promtail (Coletor de Logs para o Loki)
-  # =========================
-  promtail:
-    image: grafana/promtail:3.4.2
-    container_name: promtail
+      - ./prometheus/loki-config.yaml:/etc/loki/local-config.yaml:ro
+    networks: [monitoring]
+    mem_limit: 384m
+    cpus: 0.75
+    logging: *logging
+  alloy:
+    image: grafana/alloy:v1.21.3@sha256:8ab871206bd2d8f89277f53abffee5f452a293980788d52f85fa183a87a505a4
+    command: [run, --storage.path=/var/lib/alloy/data, /etc/alloy/config.alloy]
+    # Recebe apenas telemetria OTLP. Não monta o socket administrativo do Docker.
     volumes:
-      - /var/log:/var/log
-      - /var/lib/docker/containers:/var/lib/docker/containers:ro
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-      - ./prometheus/promtail-config.yaml:/etc/promtail/config.yaml
-    command: -config.file=/etc/promtail/config.yaml
-    networks:
-      - payment-db-network
-      - receipt-db-network
-      - payment-mq-network
-      - receipt-mq-network
-    depends_on:
-      - loki
-
-  # =========================
-  # Serviço de Tracing Tempo
-  # =========================
+      - ./prometheus/alloy-config.alloy:/etc/alloy/config.alloy:ro
+      - alloy_data:/var/lib/alloy/data
+    networks: [monitoring]
+    mem_limit: 384m
+    cpus: 0.75
+    logging: *logging
   tempo:
-    image: grafana/tempo:2.4.1
-    container_name: tempo
+    image: grafana/tempo:2.10.10@sha256:12b0820f13ffa10ce956b6e9acc3b03f3cffded99109be6cc09d106fe56e5d38
     command: ["-config.file=/etc/tempo.yaml"]
+    ports: ["127.0.0.1:${TEMPO_PORT:-3200}:3200"]
     volumes:
-      - tempo_data:/tmp/tempo
-      - ./prometheus/tempo-config.yaml:/etc/tempo.yaml
-    ports:
-      - "3200:3200"   # HTTP API (usada pelo Grafana)
-      - "4317:4317"   # OTLP gRPC (recebe traces das aplicações)
-    networks:
-      - payment-mq-network
-      - receipt-mq-network
+      - tempo_data:/var/tempo
+      - ./prometheus/tempo-config.yaml:/etc/tempo.yaml:ro
+    networks: [monitoring]
+    mem_limit: 512m
+    cpus: 0.75
+    logging: *logging
 
-# =========================
-# Volumes para persistência de dados
-# =========================
 volumes:
   pgdata_payments:
   pgdata_receipts:
+  rabbitmq_data:
   grafana_data:
-  prometheus_data:  # Volume para dados do Prometheus
-  tempo_data:  # Volume para dados do Tempo
-  loki_data:  # Volume para dados do Loki
-
-# =========================
-# Redes customizadas para isolar e conectar serviços
-# =========================
+  prometheus_data:
+  alertmanager_data:
+  tempo_data:
+  loki_data:
+  alert_notifications:
+  alloy_data:
+# Sem nomes globais: -p isola os recursos de cada execução.
 networks:
-  payment-db-network:
-    driver: bridge
-    name: payment_database_network  # Rede para comunicação entre payment-api e banco
-  payment-mq-network:
-    driver: bridge
-    name: payment_messaging_network  # Rede para comunicação entre payment-api e RabbitMQ
-  receipt-db-network:
-    driver: bridge
-    name: receipt_database_network  # Rede para comunicação entre receipt-api e banco
-  receipt-mq-network:
-    driver: bridge
-    name: receipt_messaging_network  # Rede para comunicação entre receipt-api e RabbitMQ
+  frontend:
+  payment-db:
+  receipt-db:
+  payment-mq:
+  receipt-mq:
+  monitoring:

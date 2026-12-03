@@ -13,7 +13,7 @@ import org.springframework.context.annotation.Configuration;
         description = "API de Processamento de Pagamentos"
     ),
     servers = {
-        @Server(url = "http://localhost:8082", description = "Servidor de Desenvolvimento")
+        @Server(url = "/", description = "Origem da requisição")
     }
 )
 public class SwaggerConfig {

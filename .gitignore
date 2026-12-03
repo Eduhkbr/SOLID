@@ -27,6 +27,11 @@ replay_pid*
 .idea/*
 
 .env
+**/target/
+.validation/
+__pycache__/
 
-# observability
-/prometheus/loki-data
+# Materiais reservados ao professor ficam somente no acervo local.
+**/*professor*.md
+**/gabarito*.md
+/professor/

@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+/** Entrada HTTP: converte DTOs e status, delegando regras e transação ao caso de uso. */
 @RestController
 @RequestMapping("/api")
 public class PaymentController implements PaymentsApi {
@@ -25,11 +26,11 @@ public class PaymentController implements PaymentsApi {
 
     private final PaymentService paymentService;
 
-    // Injeta o valor da variável de ambiente 'INSTANCE_ID'.
-    // Se não for definida, usa 'instancia-padrao'.
-    @Value("${INSTANCE_ID:instancia-padrao}")
+    // Prefere um identificador explícito; em contêiner, usa HOSTNAME para
+    // distinguir réplicas quando INSTANCE_ID não foi configurado.
+    @Value("${INSTANCE_ID:${HOSTNAME:instancia-padrao}}")
     private String instanceId;
-    
+
     public PaymentController(PaymentService paymentService) {
         this.paymentService = paymentService;
     }
@@ -41,6 +42,8 @@ public class PaymentController implements PaymentsApi {
         final var createdPayment = paymentService.create(PaymentMapper.fromRequestDto(request));
         final var uri = URI.create("/api/payments/" + createdPayment.getId());
 
+        // 201 confirma o recurso Payment. O recibo é assíncrono e pode ainda não existir.
+        // Location é relativa à entrada HTTP, sem fixar IP ou porta interna da réplica.
         return ResponseEntity.created(uri).body(PaymentMapper.toResponseDto(createdPayment));
     }
 
@@ -51,7 +54,7 @@ public class PaymentController implements PaymentsApi {
         var paymentOpt = paymentService.findById(id);
         return paymentOpt.map(payment ->
                 ResponseEntity.ok(PaymentMapper.toResponseDto(payment))).orElseGet(() ->
-                ResponseEntity.noContent().build());
+                ResponseEntity.notFound().build());
     }
 
     @Override

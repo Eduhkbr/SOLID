@@ -1,6 +1,9 @@
 apiVersion: 1
 
 datasources:
+  # O UID é a identidade usada por dashboards e ligações entre ferramentas.
+  # access=proxy faz o backend do Grafana acessar o serviço na rede Docker;
+  # o navegador do aluno não precisa resolver o nome interno "prometheus".
   - name: Prometheus
     type: prometheus
     access: proxy
@@ -10,6 +13,8 @@ datasources:
     editable: true
     jsonData:
       httpMethod: POST
+      manageAlerts: true
+      alertmanagerUid: alertmanager
       exemplarTraceIdDestinations:
         - name: traceID
           datasourceUid: tempo
@@ -23,12 +28,11 @@ datasources:
     jsonData:
       maxLines: 1000
       derivedFields:
+        # O trace_id vem como metadata estruturada do OTLP. O link usa seu
+        # valor para abrir o Tempo; não tenta extrair JSON do texto do log.
         - datasourceUid: tempo
-          matcherRegex: '"traceId"\s*:\s*"(\w+)"'
-          name: TraceID
-          url: "$${__value.raw}"
-        - datasourceUid: tempo
-          matcherRegex: 'traceId=(\w+)'
+          matcherType: label
+          matcherRegex: trace_id
           name: TraceID
           url: "$${__value.raw}"
 
@@ -40,13 +44,17 @@ datasources:
     editable: true
     jsonData:
       tracesToLogsV2:
+        # $$ preserva o $ durante a interpolação de ambiente do Grafana.
+        # Na visualização, o serviço e o trace ID vêm do span selecionado.
         datasourceUid: loki
-        spanStartTimeShift: "-1h"
-        spanEndTimeShift: "1h"
-        filterByTraceID: true
+        spanStartTimeShift: "-2s"
+        spanEndTimeShift: "2s"
         filterBySpanID: false
+        tags:
+          - key: service.name
+            value: service_name
         customQuery: true
-        query: '{service="$${__span.tags.service.name}"} | json'
+        query: '{$${__tags}} | trace_id="$${__trace.traceId}"'
       tracesToMetrics:
         datasourceUid: prometheus
         spanStartTimeShift: "-1h"
@@ -57,8 +65,19 @@ datasources:
           - name: Error Rate
             query: 'sum(rate(http_server_requests_seconds_count{job="$${__span.tags.service.name}",status=~"5.."}[5m]))'
       serviceMap:
+        # As arestas vêm do metrics-generator do Tempo via remote_write.
+        # Habilitar este link sem gerar/coletar as séries deixaria o mapa vazio.
         datasourceUid: prometheus
       nodeGraph:
         enabled: true
       lokiSearch:
         datasourceUid: loki
+
+  - name: Alertmanager
+    type: alertmanager
+    access: proxy
+    uid: alertmanager
+    url: http://alertmanager:9093
+    editable: true
+    jsonData:
+      implementation: prometheus

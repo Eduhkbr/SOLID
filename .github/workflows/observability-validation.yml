@@ -1,0 +1,21 @@
+name: Validar configurações de observabilidade
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Modelo Compose regras e Alloy
+        run: |
+          docker compose --env-file .env.example -p observability-config-ci config --quiet
+          docker compose --env-file .env.example -p observability-config-ci run --rm --no-deps --entrypoint /bin/promtool prometheus check rules /etc/prometheus/alert.rules.yml
+          docker compose --env-file .env.example -p observability-config-ci run --rm --no-deps --entrypoint /bin/promtool prometheus test rules /etc/prometheus/tests/alert.rules.test.yml
+          docker compose --env-file .env.example -p observability-config-ci run --rm --no-deps alloy validate /etc/alloy/config.alloy
+      - name: Limpar recursos exclusivos
+        if: always()
+        run: docker compose --env-file .env.example -p observability-config-ci down --volumes --remove-orphans

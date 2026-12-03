@@ -1,0 +1,41 @@
+// As aplicações enviam logs e traces por OTLP, sem acesso ao host Docker.
+otelcol.receiver.otlp "applications" {
+  http { endpoint = "0.0.0.0:4318" }
+  output {
+    logs   = [otelcol.processor.memory_limiter.telemetry.input]
+    traces = [otelcol.processor.memory_limiter.telemetry.input]
+  }
+}
+// Limites e filas finitas: falha da telemetria não pode consumir memória sem limite.
+otelcol.processor.memory_limiter "telemetry" {
+  check_interval = "1s"
+  limit = "256MiB"
+  spike_limit = "64MiB"
+  output {
+    logs   = [otelcol.processor.batch.telemetry.input]
+    traces = [otelcol.processor.batch.telemetry.input]
+  }
+}
+otelcol.processor.batch "telemetry" {
+  // Agrupa envios pequenos. Este buffer em memória não é uma fila durável:
+  // não substitui o outbox do negócio e pode perder telemetria após uma queda.
+  timeout = "1s"
+  send_batch_size = 256
+  send_batch_max_size = 512
+  output {
+    logs   = [otelcol.exporter.otlphttp.loki.input]
+    traces = [otelcol.exporter.otlp.tempo.input]
+  }
+}
+// Loki recebe OTLP nativo: service_name é label; trace_id é metadata estruturada.
+otelcol.exporter.otlphttp "loki" {
+  client { endpoint = "http://loki:3100/otlp" }
+  sending_queue { queue_size = 256 }
+}
+otelcol.exporter.otlp "tempo" {
+  client {
+    endpoint = "tempo:4317"
+    tls { insecure = true }
+  }
+  sending_queue { queue_size = 256 }
+}

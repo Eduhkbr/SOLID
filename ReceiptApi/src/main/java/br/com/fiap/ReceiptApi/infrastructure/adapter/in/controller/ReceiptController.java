@@ -23,6 +23,8 @@ public class ReceiptController {
 
     @GetMapping("/{paymentId}")
     public ResponseEntity<ReceiptResponseDTO> findReceiptByPaymentId(@PathVariable UUID paymentId) {
+        // 204 é o contrato de ausência deste laboratório, inclusive enquanto a
+        // mensagem ainda aguarda processamento. O cliente repete GET, não cria outro pagamento.
         return receiptService.findByPaymentId(paymentId)
                 .map(ReceiptMapper::toResponseDto)
                 .map(ResponseEntity::ok)
